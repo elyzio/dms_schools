@@ -53,8 +53,13 @@ def estudante_list_view(request):
     )
     qs = qs.prefetch_related(current_year_prefetch)
 
+    estudantes = list(qs.distinct())
+    for estudante in estudantes:
+        for cm in estudante.current_matricula:
+            cm.valor_status = valor_completion_status(cm)
+
     return render(request, 'estudante/estudante/list.html', {
-        'estudantes': qs.distinct(),
+        'estudantes': estudantes,
         'q': q,
         'matrikula': matrikula,
         'departamentu_filter': departamentu,
