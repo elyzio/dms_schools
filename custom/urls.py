@@ -32,10 +32,11 @@ urlpatterns = [
     path('turma/<int:pk>/eliminar/', views.turma_delete_view, name='turma-delete'),
 
     # Periodo
-    path('periodo/', views.PeriodoListView.as_view(), name='periodo-list'),
-    path('periodo/criar/', views.PeriodoCreateView.as_view(), name='periodo-create'),
-    path('periodo/<int:pk>/editar/', views.PeriodoUpdateView.as_view(), name='periodo-update'),
-    path('periodo/<int:pk>/eliminar/', views.periodo_delete_view, name='periodo-delete'),
+    # disabled: periodo removal (only real consumer was valor, which is disabled)
+    # path('periodo/', views.PeriodoListView.as_view(), name='periodo-list'),
+    # path('periodo/criar/', views.PeriodoCreateView.as_view(), name='periodo-create'),
+    # path('periodo/<int:pk>/editar/', views.PeriodoUpdateView.as_view(), name='periodo-update'),
+    # path('periodo/<int:pk>/eliminar/', views.periodo_delete_view, name='periodo-delete'),
 
     # Materia
     path('materia/', views.MateriaListView.as_view(), name='materia-list'),

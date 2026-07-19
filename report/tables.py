@@ -1,7 +1,7 @@
 from django.db.models import Count
-from estudante.models import Estudante, EstudanteClasse
+from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni
 from funcionario.models import Professor
-from custom.models import Ano
+from custom.models import Ano, Departamento
 
 
 def get_students_by_district_table():
@@ -93,3 +93,68 @@ def get_teachers_by_estadu_table():
     ]
     grand_total = sum(r['total'] for r in rows)
     return rows, grand_total
+
+
+def get_students_count_by_year_table():
+    """Distinct enrolled students per academic year, broken down by department, oldest first."""
+    departamentos = list(Departamento.objects.order_by('sigla'))
+    base_qs = EstudanteClasse.objects.filter(estudante__is_delete=False)
+
+    totals = {
+        d['ano__id']: {'ano_id': d['ano__id'], 'ano': d['ano__ano'], 'total': d['total']}
+        for d in base_qs.values('ano__id', 'ano__ano').annotate(total=Count('estudante', distinct=True))
+    }
+
+    by_dep = {}
+    for d in base_qs.values('ano__id', 'departamentu_id').annotate(total=Count('estudante', distinct=True)):
+        by_dep.setdefault(d['ano__id'], {})[d['departamentu_id']] = d['total']
+
+    rows = []
+    for ano_id, row in sorted(totals.items(), key=lambda kv: kv[1]['ano']):
+        rows.append({
+            'ano_id': row['ano_id'],
+            'ano': row['ano'],
+            'total': row['total'],
+            'deps': [
+                {'departamentu_id': dep.id, 'total': by_dep.get(ano_id, {}).get(dep.id, 0)}
+                for dep in departamentos
+            ],
+        })
+
+    return {'departamentos': departamentos, 'rows': rows}
+
+
+def get_alumni_by_year_table():
+    """Alumni count per graduation year, broken down by department (historical, from
+    the grade-12 enrollment the student graduated from), most recent year first."""
+    departamentos = list(Departamento.objects.order_by('sigla'))
+
+    data = (
+        EstudanteAlumni.objects
+        .values('ano__id', 'ano__ano', 'estudante_classe__departamentu_id')
+        .annotate(total=Count('id'))
+        .order_by('-ano__ano')
+    )
+
+    years = {}
+    for d in data:
+        ano_id = d['ano__id']
+        row = years.setdefault(ano_id, {'ano_id': ano_id, 'ano': d['ano__ano'], 'total': 0, 'by_dep': {}})
+        row['total'] += d['total']
+        dep_id = d['estudante_classe__departamentu_id']
+        if dep_id is not None:
+            row['by_dep'][dep_id] = d['total']
+
+    rows = []
+    for row in sorted(years.values(), key=lambda r: -r['ano']):
+        rows.append({
+            'ano_id': row['ano_id'],
+            'ano': row['ano'],
+            'total': row['total'],
+            'deps': [
+                {'departamentu_id': dep.id, 'total': row['by_dep'].get(dep.id, 0)}
+                for dep in departamentos
+            ],
+        })
+
+    return {'departamentos': departamentos, 'rows': rows}

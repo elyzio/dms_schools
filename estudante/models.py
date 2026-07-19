@@ -88,6 +88,10 @@ class EstudanteTransfer(models.Model):
         ('OUT', 'Tranfere Sai'),
     ]
     estudante = models.ForeignKey(Estudante, on_delete=models.CASCADE)
+    estudante_classe = models.ForeignKey(
+        EstudanteClasse, on_delete=models.SET_NULL, null=True, blank=True,
+        help_text="Matrikula ne'ebé transferénsia ne'e loke ba, se iha",
+    )
     tipo = models.CharField(max_length=5, choices=TIPO_CHOICES)
     from_eskola = models.CharField(max_length=255, help_text="Eskola Anterior")
     ba_eskola = models.CharField(max_length=255, help_text="Eskola Destinasaun")
@@ -106,6 +110,10 @@ class EstudanteTransfer(models.Model):
 
 class EstudanteAlumni(models.Model):
     estudante = models.ForeignKey(Estudante, on_delete=models.CASCADE)
+    estudante_classe = models.ForeignKey(
+        EstudanteClasse, on_delete=models.PROTECT,
+        help_text="Matrikula grau-12 ne'ebé estudante graduasaun husi",
+    )
     data_alumni = models.DateField()
     ano = models.ForeignKey(Ano, on_delete=models.CASCADE, help_text="Tinan graduasaun")
     obs = models.TextField(blank=True)

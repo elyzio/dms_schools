@@ -73,6 +73,8 @@
             </ul>
         </li>
         {% if request.user|is_admin or request.user|is_director %}
+        {% comment %}
+        disabled: horariu/valor removal
         <li class="nav-item">
             <a class="nav-link d-flex align-items-center justify-content-between {% if 'horariu' in request.path %}active{% endif %}"
                href="#horariuSubmenuMobile" data-bs-toggle="collapse" role="button"
@@ -95,6 +97,7 @@
                 </li>
             </ul>
         </li>
+        {% endcomment %}
         <li class="nav-item">
             <a class="nav-link d-flex align-items-center justify-content-between {% if 'custom' in request.path %}active{% endif %}"
                href="#configSubmenuMobile" data-bs-toggle="collapse" role="button"
@@ -109,12 +112,15 @@
                         <i class="bi bi-dot"></i>Ano Akademiku
                     </a>
                 </li>
+                {% comment %}
+                disabled: periodo removal (only real consumer was valor, which is disabled)
                 <li class="nav-item">
                     <a class="nav-link {% if request.resolver_match.url_name == 'periodo-list' %}active{% endif %}"
                        href="{% url 'periodo-list' %}">
                         <i class="bi bi-dot"></i>Periodo
                     </a>
                 </li>
+                {% endcomment %}
                 <li class="nav-item">
                     <a class="nav-link {% if request.resolver_match.url_name == 'departamento-list' %}active{% endif %}"
                        href="{% url 'departamento-list' %}">
@@ -154,15 +160,21 @@
             </a>
             <ul class="collapse nav flex-column submenu {% if 'report' in request.path %}show{% endif %}" id="reportSubmenuMobile">
                 <li class="nav-item">
-                    <a class="nav-link {% if request.resolver_match.url_name == 'report-grafiku' %}active{% endif %}"
-                       href="{% url 'report-grafiku' %}">
-                        <i class="bi bi-dot"></i>Grafiku
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-alumni-years' or request.resolver_match.url_name == 'report-alumni-year-detail' or request.resolver_match.url_name == 'report-alumni-chart' %}active{% endif %}"
+                       href="{% url 'report-alumni-years' %}">
+                        <i class="bi bi-dot"></i>Alumni
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {% if request.resolver_match.url_name == 'report-tabela' %}active{% endif %}"
-                       href="{% url 'report-tabela' %}">
-                        <i class="bi bi-dot"></i>Tabela
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-estudante-active-table' or request.resolver_match.url_name == 'report-estudante-active-chart' or request.resolver_match.url_name == 'report-estudante-trend' %}active{% endif %}"
+                       href="{% url 'report-estudante-active-table' %}">
+                        <i class="bi bi-dot"></i>Estudante
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-teacher-table' or request.resolver_match.url_name == 'report-teacher-chart' %}active{% endif %}"
+                       href="{% url 'report-teacher-table' %}">
+                        <i class="bi bi-dot"></i>Professor
                     </a>
                 </li>
             </ul>
@@ -192,6 +204,8 @@
                 <i class="bi bi-person-vcard"></i>Estudante
             </a>
         </li>
+        {% comment %}
+        disabled: horariu/valor removal
         <li class="nav-item">
             <a class="nav-link {% if 'valor' in request.path %}active{% endif %}"
                href="{% url 'valor-materia-list' %}">
@@ -206,6 +220,7 @@
             </a>
         </li>
         {% endif %}
+        {% endcomment %}
         <li class="nav-item">
             <a class="nav-link {% if request.resolver_match.url_name == 'user-profile' or request.resolver_match.url_name == 'user-profile-update' or request.resolver_match.url_name == 'user-profile-password' %}active{% endif %}"
                href="{% url 'user-profile' %}">
@@ -246,7 +261,7 @@
 
         {% if not request.user|is_teacher %}
         <li class="nav-item mt-2">
-            <small class="text-muted px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;">Gestão</small>
+            <small class="px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;color:#6c757d;">Gestaun</small>
         </li>
         <li class="nav-item">
             <a class="nav-link {% if 'estudante' in request.path %}active{% endif %}"
@@ -283,6 +298,8 @@
             </ul>
         </li>
         {% if request.user|is_admin or request.user|is_director %}
+        {% comment %}
+        disabled: horariu/valor removal
         <li class="nav-item">
             <a class="nav-link d-flex align-items-center justify-content-between {% if 'horariu' in request.path %}active{% endif %}"
                href="#horariuSubmenuDesktop" data-bs-toggle="collapse" role="button"
@@ -305,6 +322,7 @@
                 </li>
             </ul>
         </li>
+        {% endcomment %}
         <li class="nav-item">
             <a class="nav-link d-flex align-items-center justify-content-between {% if 'custom' in request.path %}active{% endif %}"
                href="#configSubmenuDesktop" data-bs-toggle="collapse" role="button"
@@ -319,12 +337,15 @@
                         <i class="bi bi-dot"></i>Ano Akademiku
                     </a>
                 </li>
+                {% comment %}
+                disabled: periodo removal (only real consumer was valor, which is disabled)
                 <li class="nav-item">
                     <a class="nav-link {% if request.resolver_match.url_name == 'periodo-list' %}active{% endif %}"
                        href="{% url 'periodo-list' %}">
                         <i class="bi bi-dot"></i>Periodo
                     </a>
                 </li>
+                {% endcomment %}
                 <li class="nav-item">
                     <a class="nav-link {% if request.resolver_match.url_name == 'departamento-list' %}active{% endif %}"
                        href="{% url 'departamento-list' %}">
@@ -353,7 +374,7 @@
         </li>
         {% endif %}
         <li class="nav-item mt-2">
-            <small class="text-muted px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;">Relatóriu</small>
+            <small class="px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;color:#6c757d;">Relatóriu</small>
         </li>
         <li class="nav-item">
             <a class="nav-link d-flex align-items-center justify-content-between {% if 'report' in request.path %}active{% endif %}"
@@ -364,22 +385,28 @@
             </a>
             <ul class="collapse nav flex-column submenu {% if 'report' in request.path %}show{% endif %}" id="reportSubmenuDesktop">
                 <li class="nav-item">
-                    <a class="nav-link {% if request.resolver_match.url_name == 'report-grafiku' %}active{% endif %}"
-                       href="{% url 'report-grafiku' %}">
-                        <i class="bi bi-dot"></i>Grafiku
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-alumni-years' or request.resolver_match.url_name == 'report-alumni-year-detail' or request.resolver_match.url_name == 'report-alumni-chart' %}active{% endif %}"
+                       href="{% url 'report-alumni-years' %}">
+                        <i class="bi bi-dot"></i>Alumni
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {% if request.resolver_match.url_name == 'report-tabela' %}active{% endif %}"
-                       href="{% url 'report-tabela' %}">
-                        <i class="bi bi-dot"></i>Tabela
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-estudante-active-table' or request.resolver_match.url_name == 'report-estudante-active-chart' or request.resolver_match.url_name == 'report-estudante-trend' %}active{% endif %}"
+                       href="{% url 'report-estudante-active-table' %}">
+                        <i class="bi bi-dot"></i>Estudante
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-teacher-table' or request.resolver_match.url_name == 'report-teacher-chart' %}active{% endif %}"
+                       href="{% url 'report-teacher-table' %}">
+                        <i class="bi bi-dot"></i>Professor
                     </a>
                 </li>
             </ul>
         </li>
         {% if request.user|is_admin %}
         <li class="nav-item mt-2">
-            <small class="text-muted px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;">Sistema</small>
+            <small class="px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;color:#6c757d;">Sistema</small>
         </li>
         <li class="nav-item">
             <a class="nav-link {% if 'users' in request.path %}active{% endif %}"
@@ -397,7 +424,7 @@
 
         {% if request.user|is_teacher %}
         <li class="nav-item mt-2">
-            <small class="text-muted px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;">Konta</small>
+            <small class="px-3 text-uppercase" style="font-size:0.7rem;letter-spacing:.05em;color:#6c757d;">Konta</small>
         </li>
         <li class="nav-item">
             <a class="nav-link {% if request.resolver_match.url_name == 'estudante-classe-list' %}active{% endif %}"
@@ -405,6 +432,8 @@
                 <i class="bi bi-person-vcard"></i>Estudante
             </a>
         </li>
+        {% comment %}
+        disabled: horariu/valor removal
         <li class="nav-item">
             <a class="nav-link {% if 'valor' in request.path %}active{% endif %}"
                href="{% url 'valor-materia-list' %}">
@@ -419,6 +448,7 @@
             </a>
         </li>
         {% endif %}
+        {% endcomment %}
         <li class="nav-item">
             <a class="nav-link {% if request.resolver_match.url_name == 'user-profile' or request.resolver_match.url_name == 'user-profile-update' or request.resolver_match.url_name == 'user-profile-password' %}active{% endif %}"
                href="{% url 'user-profile' %}">

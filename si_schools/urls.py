@@ -12,8 +12,9 @@ urlpatterns = [
     path('funcionario/', include('funcionario.urls')),
     path('users/', include('users.urls')),
     path('report/', include('report.urls')),
-    path('horariu/', include('horariu.urls')),
-    path('valor/', include('valor.urls')),
+    # disabled: horariu/valor removal
+    # path('horariu/', include('horariu.urls')),
+    # path('valor/', include('valor.urls')),
 ]
 
 if settings.DEBUG:

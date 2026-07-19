@@ -14,9 +14,12 @@
         <i class="bi bi-person-vcard me-2"></i>{{ estudante.nome }}
     </h5>
     <div class="d-flex gap-2">
+        {% comment %}
+        disabled: horariu/valor removal
         <a href="{% url 'valor-estudante-detail' estudante.pk %}" class="btn btn-sm btn-outline-info">
             <i class="bi bi-journal-check me-1"></i>Valor
         </a>
+        {% endcomment %}
         {% if request.user|is_admin %}
         <a href="{% url 'estudante-update' estudante.pk %}" class="btn btn-sm btn-outline-secondary">
             <i class="bi bi-pencil me-1"></i>Edita
@@ -214,6 +217,7 @@
                             <th>Ba Eskola</th>
                             <th>Data Transfer</th>
                             <th>Data Aseita</th>
+                            <th>Klase/Departamentu</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -230,10 +234,17 @@
                             <td>{{ tr.ba_eskola }}</td>
                             <td>{{ tr.data_transfer }}</td>
                             <td>{{ tr.data_aseita|default:"—" }}</td>
+                            <td>
+                                {% if tr.estudante_classe %}
+                                {{ tr.estudante_classe.classe }} — {{ tr.estudante_classe.departamentu }}
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-3">Seidauk iha transferénsia.</td>
+                            <td colspan="6" class="text-center text-muted py-3">Seidauk iha transferénsia.</td>
                         </tr>
                         {% endfor %}
                     </tbody>

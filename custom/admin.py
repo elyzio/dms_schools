@@ -56,10 +56,11 @@ class TurmaAdmin(admin.ModelAdmin):
     search_fields = ('turma',)
 
 
-@admin.register(Periodo)
-class PeriodoAdmin(admin.ModelAdmin):
-    list_display = ('periodo', 'is_active')
-    list_filter = ('is_active',)
+# disabled: periodo removal (only real consumer was valor, which is disabled)
+# @admin.register(Periodo)
+# class PeriodoAdmin(admin.ModelAdmin):
+#     list_display = ('periodo', 'is_active')
+#     list_filter = ('is_active',)
 
 
 @admin.register(Materia)

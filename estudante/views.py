@@ -7,7 +7,8 @@ from main.mixins import admin_required, not_teacher_required, teacher_required
 from funcionario.models import ProfessorClasse
 from .models import Estudante, EstudanteClasse, EstudanteTransfer, EstudanteAlumni
 from .forms import EstudanteForm, EstudanteClasseForm, EstudanteTransferForm
-from valor.services import valor_completion_status
+# disabled: horariu/valor removal
+# from valor.services import valor_completion_status
 
 
 @not_teacher_required
@@ -54,9 +55,10 @@ def estudante_list_view(request):
     qs = qs.prefetch_related(current_year_prefetch)
 
     estudantes = list(qs.distinct())
-    for estudante in estudantes:
-        for cm in estudante.current_matricula:
-            cm.valor_status = valor_completion_status(cm)
+    # disabled: horariu/valor removal (promotion is now unconditional, see estudante_passa_view)
+    # for estudante in estudantes:
+    #     for cm in estudante.current_matricula:
+    #         cm.valor_status = valor_completion_status(cm)
 
     return render(request, 'estudante/estudante/list.html', {
         'estudantes': estudantes,
@@ -82,7 +84,9 @@ def estudante_detail_view(request, pk):
         'estudante': estudante,
         'current_matricula': ec_base.filter(ano__is_active=True).first(),
         'classes': ec_base.exclude(ano__is_active=True).order_by('-ano__ano'),
-        'transfers': estudante.estudantetransfer_set.order_by('-data_transfer'),
+        'transfers': estudante.estudantetransfer_set.select_related(
+            'estudante_classe__classe', 'estudante_classe__departamentu',
+        ).order_by('-data_transfer'),
     })
 
 
@@ -151,6 +155,9 @@ def estudante_transfer_create_view(request, pk):
         form = EstudanteTransferForm(request.POST)
         if form.is_valid():
             form.instance.estudante = estudante
+            form.instance.estudante_classe = estudante.estudanteclasse_set.filter(
+                ano__is_active=True,
+            ).order_by('-data_enrollment').first()
             form.save()
             estudante.is_transfer = True
             if form.instance.tipo == 'OUT':
@@ -173,17 +180,18 @@ def estudante_passa_view(request, pk):
     if request.method == 'POST':
         cm = estudante.estudanteclasse_set.filter(ano__is_active=True).first()
         if cm:
-            status = valor_completion_status(cm)
-            if not status['complete']:
-                messages.error(
-                    request,
-                    f"{estudante.nome} seidauk kompleta valor husi hotu-hotu periodo/materia "
-                    f"({status['filled']}/{status['required']}).",
-                )
-            else:
-                cm.is_passa = True
-                cm.save(update_fields=['is_passa'])
-                messages.success(request, f'{estudante.nome} marka ona "Passa" ba tinan ne\'e.')
+            # disabled: horariu/valor removal (promotion is now unconditional)
+            # status = valor_completion_status(cm)
+            # if not status['complete']:
+            #     messages.error(
+            #         request,
+            #         f"{estudante.nome} seidauk kompleta valor husi hotu-hotu periodo/materia "
+            #         f"({status['filled']}/{status['required']}).",
+            #     )
+            # else:
+            cm.is_passa = True
+            cm.save(update_fields=['is_passa'])
+            messages.success(request, f'{estudante.nome} marka ona "Passa" ba tinan ne\'e.')
         else:
             messages.error(request, f'{estudante.nome} seidauk iha matrikula ba ano atuál.')
     return redirect('estudante-passa-list')
@@ -260,21 +268,29 @@ def estudante_alumni_candidates_view(request):
 def estudante_alumni_create_view(request, pk):
     estudante = get_object_or_404(Estudante, pk=pk)
     if request.method == 'POST':
-        incomplete = []
-        for ec in estudante.estudanteclasse_set.select_related('classe'):
-            status = valor_completion_status(ec)
-            if not status['complete']:
-                incomplete.append(f"{ec.classe} ({status['filled']}/{status['required']})")
-
-        if incomplete:
-            messages.error(
-                request,
-                f"{estudante.nome} seidauk kompleta valor husi klase: {', '.join(incomplete)}.",
-            )
+        # disabled: horariu/valor removal (graduation is now unconditional)
+        # incomplete = []
+        # for ec in estudante.estudanteclasse_set.select_related('classe'):
+        #     status = valor_completion_status(ec)
+        #     if not status['complete']:
+        #         incomplete.append(f"{ec.classe} ({status['filled']}/{status['required']})")
+        #
+        # if incomplete:
+        #     messages.error(
+        #         request,
+        #         f"{estudante.nome} seidauk kompleta valor husi klase: {', '.join(incomplete)}.",
+        #     )
+        # else:
+        active_ano = Ano.objects.filter(is_active=True).first()
+        grad_classe = estudante.estudanteclasse_set.filter(
+            ano=active_ano, classe__classe__startswith='12',
+        ).order_by('-data_enrollment').first()
+        if not grad_classe:
+            messages.error(request, f"{estudante.nome} seidauk iha matrikula grau-12 ba tinan ne'e.")
         else:
-            active_ano = Ano.objects.filter(is_active=True).first()
             EstudanteAlumni.objects.create(
-                estudante=estudante, data_alumni=timezone.now().date(), ano=active_ano,
+                estudante=estudante, estudante_classe=grad_classe,
+                data_alumni=timezone.now().date(), ano=active_ano,
             )
             estudante.is_alumni = True
             estudante.is_active = False
@@ -285,7 +301,7 @@ def estudante_alumni_create_view(request, pk):
 
 @not_teacher_required
 def estudante_alumni_list_view(request):
-    qs = EstudanteAlumni.objects.select_related('estudante', 'ano')
+    qs = EstudanteAlumni.objects.select_related('estudante', 'ano', 'estudante_classe__departamentu')
 
     ano_filter = request.GET.get('ano', '').strip()
     if ano_filter:
@@ -293,23 +309,12 @@ def estudante_alumni_list_view(request):
 
     departamentu_filter = request.GET.get('departamentu', '').strip()
     if departamentu_filter:
-        qs = qs.filter(
-            estudante__estudanteclasse__departamentu_id=departamentu_filter,
-            estudante__estudanteclasse__classe__classe__startswith='12',
-        ).distinct()
+        qs = qs.filter(estudante_classe__departamentu_id=departamentu_filter)
 
     alumni_list = list(qs.order_by('-ano__ano', 'estudante__nome'))
 
-    # Attach each alumni's grade-12 departamentu (the one they graduated from) for display
-    estudante_ids = [a.estudante_id for a in alumni_list]
-    grad_classes = EstudanteClasse.objects.filter(
-        estudante_id__in=estudante_ids, classe__classe__startswith='12',
-    ).select_related('departamentu')
-    dep_map = {}
-    for c in grad_classes:
-        dep_map.setdefault(c.estudante_id, {})[c.ano_id] = c.departamentu
     for alum in alumni_list:
-        alum.departamentu_display = dep_map.get(alum.estudante_id, {}).get(alum.ano_id)
+        alum.departamentu_display = alum.estudante_classe.departamentu
 
     return render(request, 'estudante/estudanteAlumni/list.html', {
         'alumni_history': alumni_list,

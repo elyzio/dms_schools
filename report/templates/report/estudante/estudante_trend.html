@@ -1,0 +1,166 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block title %}Estudante — Kompara Tinan — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'report-tabela' %}">Relatóriu</a></li>
+<li class="breadcrumb-item active">Kompara Kuantidade Estudante Tinan-Tinan</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0"><i class="bi bi-graph-up me-2"></i>Kompara Kuantidade Estudante Tinan-Tinan</h5>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Muda Vista">
+        <a href="{% url 'report-estudante-active-table' %}" class="btn btn-outline-primary" title="Tabela">
+            <i class="bi bi-table"></i>
+        </a>
+        <a href="{% url 'report-estudante-active-chart' %}" class="btn btn-outline-primary" title="Grafiku">
+            <i class="bi bi-bar-chart-line"></i>
+        </a>
+        <a href="{% url 'report-estudante-trend' %}" class="btn btn-outline-primary active" title="Kompara Tinan">
+            <i class="bi bi-graph-up-arrow"></i>
+        </a>
+    </div>
+</div>
+
+<p class="text-muted small mb-3">Klik ba numeru ida atu haree lista estudante, separadu husi departamentu.</p>
+
+<!-- Comparison form -->
+<form method="get" class="row gx-2 gy-2 align-items-end mb-2">
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Inisiu</label>
+        <select name="start" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Tinan Uluk</option>
+            {% for a in ano_list %}
+            <option value="{{ a.id }}" {% if start_ano and start_ano.id == a.id %}selected{% endif %}>{{ a.ano }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Remata</label>
+        <select name="end" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Tinan Atual</option>
+            {% for a in ano_list %}
+            <option value="{{ a.id }}" {% if end_ano and end_ano.id == a.id %}selected{% endif %}>{{ a.ano }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary btn-sm" title="Filtra">
+            <i class="bi bi-funnel"></i>
+        </button>
+        {% if has_filters %}
+        <a href="{% url 'report-estudante-trend' %}" class="btn btn-outline-danger btn-sm" title="Hasai Filtru">
+            <i class="bi bi-x"></i>
+        </a>
+        {% endif %}
+    </div>
+</form>
+<p class="text-muted small mb-3">Hili tinan inisiu no tinan remata atu haree komaprasaun estudante iha intervalo de tinan ne'ebe hili.</p>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card table-card mb-3">
+            <div class="card-body">
+                <table class="table table-hover table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tinan</th>
+                            <th class="text-end">Total</th>
+                            {% for dep in departamentos %}
+                            <th class="text-end" title="{{ dep.departamento }}">{{ dep.sigla|default:dep.departamento }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                        <tr>
+                            <td class="fw-semibold">{{ row.ano }}</td>
+                            <td class="text-end">
+                                <a href="{% url 'report-estudante-active-table' %}?ano={{ row.ano_id }}" class="fw-semibold text-decoration-none">
+                                    {{ row.total }}
+                                </a>
+                            </td>
+                            {% for dep in row.deps %}
+                            <td class="text-end">
+                                {% if dep.total %}
+                                <a href="{% url 'report-estudante-active-table' %}?ano={{ row.ano_id }}&departamentu={{ dep.departamentu_id }}"
+                                class="text-decoration-none">{{ dep.total }}</a>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="{{ departamentos|length|add:2 }}" class="text-center text-muted py-4">Laiha dadus</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header fw-semibold">
+                <i class="bi bi-bar-chart-line me-1 text-info"></i>Tendénsia Matrikula
+            </div>
+            <div class="card-body" style="min-height:320px;">
+                <canvas id="chartTrend" style="max-height:300px;"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/chartjs/js/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+    'use strict';
+    const trend = {{ trend_chart|safe }};
+    const depColors = ['#FF6384', '#4CAF50', '#FF9800', '#9C27B0', '#00BCD4', '#795548', '#607D8B'];
+
+    const datasets = [
+        {
+            label: 'Estudante',
+            data: trend.total,
+            borderColor: '#36A2EB',
+            backgroundColor: 'rgba(54,162,235,0.15)',
+            fill: true,
+            tension: 0.25,
+            pointRadius: 4,
+            borderWidth: 3,
+        },
+    ];
+
+    trend.departamentos.forEach(function (dep, i) {
+        datasets.push({
+            label: dep.sigla,
+            data: dep.data,
+            borderColor: depColors[i % depColors.length],
+            backgroundColor: 'transparent',
+            fill: false,
+            tension: 0.25,
+            pointRadius: 3,
+            borderDash: [4, 3],
+        });
+    });
+
+    new Chart(document.getElementById('chartTrend'), {
+        type: 'line',
+        data: { labels: trend.labels, datasets: datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: true, position: 'bottom' } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+})();
+</script>
+{% endblock %}

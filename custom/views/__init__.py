@@ -6,5 +6,6 @@ from .view_departamento import (
 )
 from .view_classe import ClasseListView, ClasseCreateView, ClasseUpdateView, classe_delete_view
 from .view_turma import TurmaListView, TurmaCreateView, TurmaUpdateView, turma_delete_view
-from .view_periodo import PeriodoListView, PeriodoCreateView, PeriodoUpdateView, periodo_delete_view
+# disabled: periodo removal (only real consumer was valor, which is disabled)
+# from .view_periodo import PeriodoListView, PeriodoCreateView, PeriodoUpdateView, periodo_delete_view
 from .view_materia import MateriaListView, MateriaCreateView, MateriaUpdateView, materia_delete_view

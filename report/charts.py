@@ -1,10 +1,16 @@
 from django.db.models import Count
-from estudante.models import Estudante
-from funcionario.models import Professor
+from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni
+from funcionario.models import Professor, ProfessorClasse
 
 
-def get_students_by_sex():
-    qs = Estudante.objects.filter(is_active=True, is_delete=False)
+def get_students_by_sex(ano=None):
+    if ano is not None:
+        student_ids = EstudanteClasse.objects.filter(
+            ano=ano, estudante__is_delete=False,
+        ).values_list('estudante_id', flat=True).distinct()
+        qs = Estudante.objects.filter(id__in=student_ids)
+    else:
+        qs = Estudante.objects.filter(is_active=True, is_delete=False)
     mane = qs.filter(sexu='M').count()
     feto = qs.filter(sexu='F').count()
     return {
@@ -77,9 +83,104 @@ def get_teachers_by_nivel():
     }
 
 
-def get_students_by_district_chart():
-    qs = Estudante.objects.filter(is_active=True, is_delete=False)
+def get_students_by_district_chart(ano=None):
+    if ano is not None:
+        student_ids = EstudanteClasse.objects.filter(
+            ano=ano, estudante__is_delete=False,
+        ).values_list('estudante_id', flat=True).distinct()
+        qs = Estudante.objects.filter(id__in=student_ids)
+    else:
+        qs = Estudante.objects.filter(is_active=True, is_delete=False)
     data = qs.values('distrito__distrito').annotate(total=Count('id')).order_by('-total')
     labels = [d['distrito__distrito'] or 'N/A' for d in data]
     counts = [d['total'] for d in data]
     return {'labels': labels, 'data': counts}
+
+
+def get_students_by_classe_chart(ano):
+    qs = EstudanteClasse.objects.filter(ano=ano, estudante__is_delete=False)
+    data = qs.values('classe__classe').annotate(total=Count('estudante', distinct=True)).order_by('classe__classe')
+    labels = [d['classe__classe'] for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}
+
+
+def get_students_by_departamentu_chart(ano):
+    qs = EstudanteClasse.objects.filter(ano=ano, estudante__is_delete=False)
+    data = qs.values('departamentu__departamento').annotate(total=Count('estudante', distinct=True)).order_by('-total')
+    labels = [d['departamentu__departamento'] or 'N/A' for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}
+
+
+def get_alumni_by_sex_chart(ano):
+    qs = Estudante.objects.filter(estudantealumni__ano=ano).distinct()
+    mane = qs.filter(sexu='M').count()
+    feto = qs.filter(sexu='F').count()
+    return {
+        'labels': ['Mane', 'Feto'],
+        'data': [mane, feto],
+        'colors': ['#36A2EB', '#FF6384'],
+    }
+
+
+def get_alumni_by_distrito_chart(ano):
+    qs = Estudante.objects.filter(estudantealumni__ano=ano)
+    data = qs.values('distrito__distrito').annotate(total=Count('id', distinct=True)).order_by('-total')
+    labels = [d['distrito__distrito'] or 'N/A' for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}
+
+
+def get_alumni_by_departamentu_chart(ano):
+    qs = EstudanteAlumni.objects.filter(ano=ano)
+    data = qs.values('estudante_classe__departamentu__departamento').annotate(
+        total=Count('id'),
+    ).order_by('-total')
+    labels = [d['estudante_classe__departamentu__departamento'] or 'N/A' for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}
+
+
+def get_teachers_by_distrito_chart():
+    qs = Professor.objects.filter(is_active=True, is_delete=False)
+    data = qs.values('distrito__distrito').annotate(total=Count('id')).order_by('-total')
+    labels = [d['distrito__distrito'] or 'N/A' for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}
+
+
+def get_teachers_by_departamentu_chart(ano=None):
+    qs = ProfessorClasse.objects.filter(professor__is_active=True, professor__is_delete=False)
+    if ano is not None:
+        qs = qs.filter(ano=ano)
+    else:
+        qs = qs.filter(ano__is_active=True)
+    data = qs.values('departamento__departamento').annotate(total=Count('professor', distinct=True)).order_by('-total')
+    labels = [d['departamento__departamento'] or 'N/A' for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}
+
+
+def get_teachers_by_posisaun_chart():
+    _labels = {
+        'DIRETOR': 'Diretor/a',
+        'DIRETOR_ADJUNTO': 'Diretor Adjunto',
+        'GAT': 'GAT',
+        'PROFESSOR': 'Professor/a',
+        'TECNICO_ADMINISTRAÇÃO': 'Tecnico Administrasaun',
+        'APOIA_ADMINISTRAÇÃO': 'Apoia Administrasaun',
+        'GURDA_ESCOLA': 'Guarda Eskola',
+        'TECNICO_AGUA_SANEAMENTO': 'Tecnico Bee no Saneamentu',
+        'JARDINHEIRA': 'Jardinheira',
+    }
+    _colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40', '#C9CBCF', '#8BC34A', '#E91E63']
+    qs = Professor.objects.filter(is_active=True, is_delete=False)
+    data = qs.values('posisaun_prof').annotate(total=Count('id')).order_by('-total')
+    labels = [_labels.get(d['posisaun_prof'], d['posisaun_prof'] or 'N/A') for d in data]
+    counts = [d['total'] for d in data]
+    return {
+        'labels': labels,
+        'data': counts,
+        'colors': _colors[: len(labels)],
+    }

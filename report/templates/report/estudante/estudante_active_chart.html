@@ -1,0 +1,151 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block title %}Estudante Ativu — Grafiku — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'report-tabela' %}">Relatóriu</a></li>
+<li class="breadcrumb-item active">Estudante Ativu — Grafiku</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0"><i class="bi bi-bar-chart-line me-2"></i>Estudante Ativu husi Tinan</h5>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Muda Vista">
+        <a href="{% url 'report-estudante-active-table' %}{% if selected_ano %}?ano={{ selected_ano.id }}{% endif %}" class="btn btn-outline-primary" title="Tabela">
+            <i class="bi bi-table"></i>
+        </a>
+        <a href="{% url 'report-estudante-active-chart' %}{% if selected_ano %}?ano={{ selected_ano.id }}{% endif %}" class="btn btn-outline-primary active" title="Grafiku">
+            <i class="bi bi-bar-chart-line"></i>
+        </a>
+        <a href="{% url 'report-estudante-trend' %}" class="btn btn-outline-primary" title="Kompara Tinan">
+            <i class="bi bi-graph-up-arrow"></i>
+        </a>
+    </div>
+</div>
+
+<form method="get" class="row gx-2 gy-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Tinan Letivu</label>
+        <select name="ano" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for a in ano_list %}
+            <option value="{{ a.id }}" {% if selected_ano and selected_ano.id == a.id %}selected{% endif %}>{{ a.ano }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</form>
+
+{% if not selected_ano %}
+<div class="alert alert-warning">Laiha tinan letivu rejistadu.</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">
+                <i class="bi bi-person-fill me-1 text-primary"></i>Estudante husi Sexu
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center" style="min-height:260px;">
+                <canvas id="chartStudentSex" style="max-height:240px;"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">
+                <i class="bi bi-diagram-3 me-1 text-info"></i>Estudante husi Klase
+            </div>
+            <div class="card-body" style="min-height:260px;">
+                <canvas id="chartStudentClasse" style="max-height:240px;"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">
+                <i class="bi bi-mortarboard me-1 text-secondary"></i>Estudante husi Departamentu
+            </div>
+            <div class="card-body" style="min-height:260px;">
+                <canvas id="chartStudentDepartamentu" style="max-height:240px;"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">
+                <i class="bi bi-geo-alt me-1 text-danger"></i>Estudante husi Distritu/Munisípiu
+            </div>
+            <div class="card-body" style="min-height:260px;">
+                <canvas id="chartStudentDistrict" style="max-height:240px;"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/chartjs/js/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+    'use strict';
+
+    const studentSex = {{ students_by_sex|safe }};
+    const studentClasse = {{ students_by_classe|safe }};
+    const studentDepartamentu = {{ students_by_departamentu|safe }};
+    const studentDistrict = {{ students_by_district|safe }};
+
+    function makeDoughnut(id, chartData) {
+        new Chart(document.getElementById(id), {
+            type: 'doughnut',
+            data: {
+                labels: chartData.labels,
+                datasets: [{ data: chartData.data, backgroundColor: chartData.colors, borderWidth: 2 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => ` ${ctx.label}: ${ctx.parsed} (${Math.round(ctx.parsed / ctx.dataset.data.reduce((a,b)=>a+b,0)*100)}%)`
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function makeBar(id, chartData, horizontal) {
+        new Chart(document.getElementById(id), {
+            type: 'bar',
+            data: {
+                labels: chartData.labels,
+                datasets: [{ label: 'Total', data: chartData.data, backgroundColor: chartData.colors || '#36A2EB', borderRadius: 4 }]
+            },
+            options: {
+                indexAxis: horizontal ? 'y' : 'x',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: ctx => ` ${ctx.parsed[horizontal ? 'x' : 'y']}` } }
+                },
+                scales: {
+                    x: { beginAtZero: true, ticks: { precision: 0 } },
+                    y: { beginAtZero: true, ticks: { precision: 0 } }
+                }
+            }
+        });
+    }
+
+    makeDoughnut('chartStudentSex', studentSex);
+    makeBar('chartStudentClasse', studentClasse, false);
+    makeBar('chartStudentDepartamentu', studentDepartamentu, false);
+    makeBar('chartStudentDistrict', studentDistrict, true);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,183 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block title %}Estudante Ativu — Tabela — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'report-tabela' %}">Relatóriu</a></li>
+<li class="breadcrumb-item active">Estudante Ativu — Tabela</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0">
+        <i class="bi bi-person-lines-fill me-2"></i>Estudante Ativu husi Tinan
+    </h5>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Muda Vista">
+        <a href="{% url 'report-estudante-active-table' %}{% if selected_ano %}?ano={{ selected_ano.id }}{% endif %}" class="btn btn-outline-primary active" title="Tabela">
+            <i class="bi bi-table"></i>
+        </a>
+        <a href="{% url 'report-estudante-active-chart' %}{% if selected_ano %}?ano={{ selected_ano.id }}{% endif %}" class="btn btn-outline-primary" title="Grafiku">
+            <i class="bi bi-bar-chart-line"></i>
+        </a>
+        <a href="{% url 'report-estudante-trend' %}" class="btn btn-outline-primary" title="Kompara Tinan">
+            <i class="bi bi-graph-up-arrow"></i>
+        </a>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="row gx-2 gy-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Tinan Letivu</label>
+        <select name="ano" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for a in ano_list %}
+            <option value="{{ a.id }}" {% if selected_ano and selected_ano.id == a.id %}selected{% endif %}>{{ a.ano }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Distritu</label>
+        <select name="distrito" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for dt in distrito_list %}
+            <option value="{{ dt.id }}" {% if distrito_filter == dt.id|stringformat:"s" %}selected{% endif %}>{{ dt.distrito }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Departamentu</label>
+        <select name="departamentu" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for dep in departamentu_list %}
+            <option value="{{ dep.id }}" {% if departamentu_filter == dep.id|stringformat:"s" %}selected{% endif %}>{{ dep.departamento }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Klase</label>
+        <select name="classe" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for cl in classe_list %}
+            <option value="{{ cl.id }}" {% if classe_filter == cl.id|stringformat:"s" %}selected{% endif %}>{{ cl.classe }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Turma</label>
+        <select name="turma" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for tm in turma_list %}
+            <option value="{{ tm.id }}" {% if turma_filter == tm.id|stringformat:"s" %}selected{% endif %}>{{ tm.turma }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary btn-sm" type="submit">
+            <i class="bi bi-funnel me-1"></i>Filtra
+        </button>
+        {% if has_filters %}
+        <a href="{% url 'report-estudante-active-table' %}?ano={{ selected_ano.id }}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-x"></i>
+        </a>
+        {% endif %}
+    </div>
+</form>
+
+{% if not selected_ano %}
+<div class="alert alert-warning">Laiha tinan letivu rejistadu. Rejista tinan iha Konfigurasaun uluk.</div>
+{% endif %}
+
+<!-- Table -->
+<div class="card table-card">
+    <div class="card-body">
+        <table id="reportEstudanteAtivuTable" class="table table-hover table-bordered align-middle mb-0 w-100">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Naran</th>
+                    <th>EMIS</th>
+                    <th>Sexu</th>
+                    <th>Distritu</th>
+                    <th>Klase</th>
+                    <th>Turma</th>
+                    <th>Estadu Atuál</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for en in enrollments %}
+                <tr>
+                    <td class="text-muted small">{{ forloop.counter }}</td>
+                    <td>
+                        <a href="{% url 'estudante-detail' en.estudante.pk %}" class="fw-semibold text-decoration-none">
+                            {{ en.estudante.nome }}
+                        </a>
+                    </td>
+                    <td><span class="font-monospace small">{{ en.estudante.emis }}</span></td>
+                    <td>{{ en.estudante.get_sexu_display }}</td>
+                    <td>{{ en.estudante.distrito.distrito|default:"—" }}</td>
+                    <td>{{ en.classe.classe }}</td>
+                    <td>{{ en.turma.turma }}</td>
+                    <td>
+                        {% if en.estudante.is_alumni %}
+                        <span class="badge bg-secondary">Alumni</span>
+                        {% elif en.estudante.is_active %}
+                        <span class="badge bg-success">Ativo</span>
+                        {% elif en.estudante.is_transfer %}
+                        <span class="badge bg-warning text-dark">Transfer</span>
+                        {% else %}
+                        <span class="badge bg-danger">Inativo</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/datatables/css/dataTables.bootstrap5.min.css' %}">
+<link rel="stylesheet" href="{% static 'assets/datatables/css/buttons.bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/jquery/js/jquery-3.7.1.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/jszip/js/jszip.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/pdfmake.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/vfs_fonts.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.html5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.print.min.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    new DataTable('#reportEstudanteAtivuTable', {
+        order: [[1, 'asc']],
+        columnDefs: [{ targets: 0, orderable: false, searchable: false }],
+        language: {
+            search: 'Buka:',
+            lengthMenu: 'Hatudu _MENU_ rejistu',
+            info: 'Hatudu _START_ to _END_ husi _TOTAL_ rejistu',
+            infoEmpty: 'Laiha rejistu',
+            infoFiltered: '(filtradu husi _MAX_ rejistu totál)',
+            paginate: { previous: 'Anterior', next: 'Tuir Mai' },
+            emptyTable: 'Laiha dadus iha tabela ne\'e',
+        },
+        layout: {
+            topStart: {
+                buttons: [
+                    { extend: 'copy',  text: '<i class="bi bi-clipboard"></i> Copy',  className: 'btn btn-sm' },
+                    { extend: 'excel', text: '<i class="bi bi-file-earmark-excel"></i> Excel', className: 'btn btn-sm' },
+                    { extend: 'pdf',   text: '<i class="bi bi-file-earmark-pdf"></i> PDF',   className: 'btn btn-sm' },
+                    { extend: 'print', text: '<i class="bi bi-printer"></i> Print',           className: 'btn btn-sm' },
+                ],
+            },
+        },
+    });
+});
+</script>
+{% endblock %}

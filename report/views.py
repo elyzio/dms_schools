@@ -1,11 +1,11 @@
 import json
-from django.shortcuts import render
+from django.shortcuts import render, get_object_or_404
 from django.db.models import Prefetch
 from main.mixins import not_teacher_required
 
-from estudante.models import Estudante, EstudanteClasse
-from funcionario.models import Professor
-from custom.models import Ano, Distrito, Classe, Turma
+from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni
+from funcionario.models import Professor, ProfessorClasse
+from custom.models import Ano, Distrito, Classe, Turma, Departamento
 
 from .charts import (
     get_students_by_sex,
@@ -14,12 +14,22 @@ from .charts import (
     get_teachers_by_estadu,
     get_teachers_by_nivel,
     get_students_by_district_chart,
+    get_students_by_classe_chart,
+    get_students_by_departamentu_chart,
+    get_alumni_by_sex_chart,
+    get_alumni_by_distrito_chart,
+    get_alumni_by_departamentu_chart,
+    get_teachers_by_distrito_chart,
+    get_teachers_by_departamentu_chart,
+    get_teachers_by_posisaun_chart,
 )
 from .tables import (
     get_students_by_district_table,
     get_students_by_classe_turma_table,
     get_teachers_by_posisaun_table,
     get_teachers_by_estadu_table,
+    get_students_count_by_year_table,
+    get_alumni_by_year_table,
 )
 
 
@@ -100,7 +110,7 @@ def report_estudante_list_view(request):
         'ano_aktivo': ano_aktivo,
         'has_filters': any([distrito, sexu, classe, turma]),
     }
-    return render(request, 'report/estudante_list.html', context)
+    return render(request, 'report/estudante/estudante_list.html', context)
 
 
 @not_teacher_required
@@ -132,4 +142,240 @@ def report_professor_list_view(request):
         'nivel_filter': nivel,
         'has_filters': any([sexu, estadu, posisaun, nivel]),
     }
-    return render(request, 'report/professor_list.html', context)
+    return render(request, 'report/professor/professor_list.html', context)
+
+
+# =============================================================================
+# ESTUDANTE ATIVU — year-scoped table + chart, and multi-year trend
+# =============================================================================
+
+@not_teacher_required
+def report_estudante_active_table_view(request):
+    ano_id = request.GET.get('ano', '').strip()
+    if ano_id:
+        selected_ano = Ano.objects.filter(id=ano_id).first()
+    else:
+        selected_ano = Ano.objects.filter(is_active=True).first()
+
+    qs = EstudanteClasse.objects.filter(estudante__is_delete=False)
+    if selected_ano:
+        qs = qs.filter(ano=selected_ano)
+    else:
+        qs = qs.none()
+
+    distrito = request.GET.get('distrito', '').strip()
+    departamentu = request.GET.get('departamentu', '').strip()
+    classe = request.GET.get('classe', '').strip()
+    turma = request.GET.get('turma', '').strip()
+
+    if distrito:
+        qs = qs.filter(estudante__distrito_id=distrito)
+    if departamentu:
+        qs = qs.filter(departamentu_id=departamentu)
+    if classe:
+        qs = qs.filter(classe_id=classe)
+    if turma:
+        qs = qs.filter(turma_id=turma)
+
+    qs = qs.select_related(
+        'estudante', 'estudante__distrito', 'classe', 'turma', 'departamentu',
+    ).order_by('classe__classe', 'turma__turma', 'estudante__nome')
+
+    context = {
+        'enrollments': qs,
+        'ano_list': Ano.objects.order_by('-ano'),
+        'selected_ano': selected_ano,
+        'distrito_list': Distrito.objects.all(),
+        'departamentu_list': Departamento.objects.all(),
+        'classe_list': Classe.objects.all(),
+        'turma_list': Turma.objects.all(),
+        'distrito_filter': distrito,
+        'departamentu_filter': departamentu,
+        'classe_filter': classe,
+        'turma_filter': turma,
+        'has_filters': any([distrito, departamentu, classe, turma]),
+    }
+    return render(request, 'report/estudante/estudante_active_table.html', context)
+
+
+@not_teacher_required
+def report_estudante_active_chart_view(request):
+    ano_id = request.GET.get('ano', '').strip()
+    if ano_id:
+        selected_ano = Ano.objects.filter(id=ano_id).first()
+    else:
+        selected_ano = Ano.objects.filter(is_active=True).first()
+
+    empty = {'labels': [], 'data': []}
+    context = {
+        'ano_list': Ano.objects.order_by('-ano'),
+        'selected_ano': selected_ano,
+        'students_by_sex': json.dumps(get_students_by_sex(selected_ano) if selected_ano else empty),
+        'students_by_district': json.dumps(get_students_by_district_chart(selected_ano) if selected_ano else empty),
+        'students_by_classe': json.dumps(get_students_by_classe_chart(selected_ano) if selected_ano else empty),
+        'students_by_departamentu': json.dumps(get_students_by_departamentu_chart(selected_ano) if selected_ano else empty),
+    }
+    return render(request, 'report/estudante/estudante_active_chart.html', context)
+
+
+@not_teacher_required
+def report_estudante_trend_view(request):
+    data = get_students_count_by_year_table()
+    all_rows = data['rows']
+    departamentos = data['departamentos']
+
+    ano_list = Ano.objects.order_by('ano')
+
+    start_id = request.GET.get('start', '').strip()
+    end_id = request.GET.get('end', '').strip()
+
+    start_ano = ano_list.filter(id=start_id).first() if start_id else ano_list.first()
+    end_ano = ano_list.filter(id=end_id).first() if end_id else Ano.objects.filter(is_active=True).first()
+
+    rows = all_rows
+    if start_ano:
+        rows = [r for r in rows if r['ano'] >= start_ano.ano]
+    if end_ano:
+        rows = [r for r in rows if r['ano'] <= end_ano.ano]
+
+    context = {
+        'departamentos': departamentos,
+        'rows': rows,
+        'ano_list': ano_list,
+        'start_ano': start_ano,
+        'end_ano': end_ano,
+        'has_filters': bool(start_id or end_id),
+        'trend_chart': json.dumps({
+            'labels': [str(r['ano']) for r in rows],
+            'total': [r['total'] for r in rows],
+            'departamentos': [
+                {
+                    'sigla': dep.sigla or dep.departamento,
+                    'data': [row['deps'][idx]['total'] for row in rows],
+                }
+                for idx, dep in enumerate(departamentos)
+            ],
+        }),
+    }
+    return render(request, 'report/estudante/estudante_trend.html', context)
+
+
+# =============================================================================
+# ALUMNI — year summary, per-year department-grouped detail, and chart
+# =============================================================================
+
+@not_teacher_required
+def report_alumni_years_view(request):
+    context = get_alumni_by_year_table()
+    return render(request, 'report/alumni/alumni_years.html', context)
+
+
+@not_teacher_required
+def report_alumni_year_detail_view(request, ano_id):
+    ano = get_object_or_404(Ano, pk=ano_id)
+    alumni_qs = (
+        EstudanteAlumni.objects.filter(ano=ano)
+        .select_related('estudante', 'estudante__distrito', 'estudante_classe__departamentu')
+        .order_by('estudante__nome')
+    )
+
+    departamentu_filter = request.GET.get('departamentu', '').strip()
+    departamentu_obj = None
+    if departamentu_filter:
+        alumni_qs = alumni_qs.filter(estudante_classe__departamentu_id=departamentu_filter)
+        departamentu_obj = get_object_or_404(Departamento, pk=departamentu_filter)
+
+    alumni = list(alumni_qs)
+
+    groups = {}
+    for alum in alumni:
+        dep_name = alum.estudante_classe.departamentu.departamento
+        groups.setdefault(dep_name, []).append(alum)
+
+    context = {
+        'ano': ano,
+        'groups': sorted(groups.items()),
+        'total': len(alumni),
+        'departamentu_obj': departamentu_obj,
+    }
+    return render(request, 'report/alumni/alumni_year_detail.html', context)
+
+
+@not_teacher_required
+def report_alumni_chart_view(request):
+    ano_id = request.GET.get('ano', '').strip()
+    ano_list = Ano.objects.filter(estudantealumni__isnull=False).distinct().order_by('-ano')
+    if ano_id:
+        selected_ano = ano_list.filter(id=ano_id).first()
+    else:
+        selected_ano = ano_list.first()
+
+    empty = {'labels': [], 'data': []}
+    context = {
+        'ano_list': ano_list,
+        'selected_ano': selected_ano,
+        'alumni_by_sex': json.dumps(get_alumni_by_sex_chart(selected_ano) if selected_ano else empty),
+        'alumni_by_distrito': json.dumps(get_alumni_by_distrito_chart(selected_ano) if selected_ano else empty),
+        'alumni_by_departamentu': json.dumps(get_alumni_by_departamentu_chart(selected_ano) if selected_ano else empty),
+    }
+    return render(request, 'report/alumni/alumni_chart.html', context)
+
+
+# =============================================================================
+# TEACHER — table (optional year filter) + chart
+# =============================================================================
+
+@not_teacher_required
+def report_teacher_table_view(request):
+    ano_id = request.GET.get('ano', '').strip()
+    selected_ano = Ano.objects.filter(id=ano_id).first() if ano_id else None
+
+    qs = Professor.objects.filter(is_active=True, is_delete=False).select_related('distrito')
+
+    distrito = request.GET.get('distrito', '').strip()
+    posisaun = request.GET.get('posisaun', '').strip()
+    departamentu = request.GET.get('departamentu', '').strip()
+
+    if distrito:
+        qs = qs.filter(distrito_id=distrito)
+    if posisaun:
+        qs = qs.filter(posisaun_prof=posisaun)
+    if selected_ano:
+        pc_qs = ProfessorClasse.objects.filter(ano=selected_ano)
+        if departamentu:
+            pc_qs = pc_qs.filter(departamento_id=departamentu)
+        qs = qs.filter(id__in=pc_qs.values_list('professor_id', flat=True))
+
+    qs = qs.distinct().order_by('nome')
+
+    context = {
+        'professores': qs,
+        'ano_list': Ano.objects.order_by('-ano'),
+        'selected_ano': selected_ano,
+        'distrito_list': Distrito.objects.all(),
+        'departamentu_list': Departamento.objects.all(),
+        'posisaun_choices': Professor.POSISAUN,
+        'distrito_filter': distrito,
+        'posisaun_filter': posisaun,
+        'departamentu_filter': departamentu,
+        'has_filters': any([distrito, posisaun, departamentu, ano_id]),
+    }
+    return render(request, 'report/professor/professor_table.html', context)
+
+
+@not_teacher_required
+def report_teacher_chart_view(request):
+    ano_id = request.GET.get('ano', '').strip()
+    selected_ano = Ano.objects.filter(id=ano_id).first() if ano_id else None
+
+    context = {
+        'ano_list': Ano.objects.order_by('-ano'),
+        'selected_ano': selected_ano,
+        'teachers_by_sex': json.dumps(get_teachers_by_sex()),
+        'teachers_by_distrito': json.dumps(get_teachers_by_distrito_chart()),
+        'teachers_by_posisaun': json.dumps(get_teachers_by_posisaun_chart()),
+        'teachers_by_estadu': json.dumps(get_teachers_by_estadu()),
+        'teachers_by_nivel': json.dumps(get_teachers_by_nivel()),
+        'teachers_by_departamentu': json.dumps(get_teachers_by_departamentu_chart(selected_ano)),
+    }
+    return render(request, 'report/professor/professor_chart.html', context)

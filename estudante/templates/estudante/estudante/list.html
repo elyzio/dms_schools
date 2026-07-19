@@ -93,7 +93,7 @@
 
 <div class="card table-card">
     <div class="card-body">
-        <table id="estudanteTable" class="table table-hover align-middle mb-0 w-100">
+        <table id="estudanteTable" class="table table-hover table-bordered align-middle mb-0 w-100">
             <thead class="table-light">
                 <tr>
                     <th>Naran</th>
@@ -163,6 +163,15 @@
                                 <i class="bi bi-check2-circle"></i>
                             </span>
                             {% elif request.user|is_admin %}
+                                <form method="post" action="{% url 'estudante-passa' est.pk %}" class="d-inline"
+                                      onsubmit="return confirm('Marka {{ est.nome }} \'Passa\' ba tinan ne\'e?')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Marka Passa">
+                                        <i class="bi bi-arrow-up-circle"></i>
+                                    </button>
+                                </form>
+                                {% comment %}
+                                disabled: horariu/valor removal (promotion is now unconditional, valor_status no longer set)
                                 {% if cm.valor_status.complete %}
                                 <form method="post" action="{% url 'estudante-passa' est.pk %}" class="d-inline"
                                       onsubmit="return confirm('Marka {{ est.nome }} \'Passa\' ba tinan ne\'e?')">
@@ -177,6 +186,7 @@
                                     <i class="bi bi-arrow-up-circle"></i>
                                 </span>
                                 {% endif %}
+                                {% endcomment %}
                             {% endif %}
                         {% endif %}
                         <a href="{% url 'estudante-detail' est.pk %}"
