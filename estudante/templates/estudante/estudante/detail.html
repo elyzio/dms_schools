@@ -21,8 +21,8 @@
         </a>
         {% endcomment %}
         {% if request.user|is_admin %}
-        <a href="{% url 'estudante-update' estudante.pk %}" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-pencil me-1"></i>Edita
+        <a href="{% url 'estudante-update' estudante.pk %}" class="btn btn-sm btn-outline-secondary" title="Edita">
+            <i class="bi bi-pencil"></i>
         </a>
         {% if not current_matricula %}
         <a href="{% url 'estudante-matricula' estudante.pk %}" class="btn btn-sm btn-primary">
@@ -59,7 +59,6 @@
                 </div>
                 {% endif %}
                 <h6 class="fw-bold mb-1">{{ estudante.nome }}</h6>
-                <span class="font-monospace text-muted small">{{ estudante.emis }}</span>
                 <div class="mt-2">
                     {% if estudante.is_active %}
                     <span class="badge bg-success">Ativo</span>
@@ -75,15 +74,12 @@
         </div>
     </div>
 
-    <!-- Info -->
+    <!-- Identidade Pessoal & Informasaun -->
     <div class="col-md-8">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white fw-semibold">Informasaun Pessoal</div>
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Identidade Pessoal</div>
             <div class="card-body">
                 <dl class="row mb-0">
-                    <dt class="col-sm-4 text-muted">N.º Estudante</dt>
-                    <dd class="col-sm-8">{{ estudante.numero_estudante|default:"—" }}</dd>
-
                     <dt class="col-sm-4 text-muted">Sexu</dt>
                     <dd class="col-sm-8">{{ estudante.get_sexu_display }}</dd>
 
@@ -93,20 +89,62 @@
                     <dt class="col-sm-4 text-muted">Fatin Moris</dt>
                     <dd class="col-sm-8">{{ estudante.fatin_moris|default:"—" }}</dd>
 
+                    <dt class="col-sm-4 text-muted">Hela Fatin</dt>
+                    <dd class="col-sm-8">{{ estudante.hela_fatin|default:"—" }}</dd>
+
                     <dt class="col-sm-4 text-muted">Nacionalidade</dt>
                     <dd class="col-sm-8">{{ estudante.nacionalidade }}</dd>
+                </dl>
+            </div>
+        </div>
 
-                    <dt class="col-sm-4 text-muted">Kontatu</dt>
-                    <dd class="col-sm-8">{{ estudante.kontatu|default:"—" }}</dd>
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Informasaun</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">EMIS</dt>
+                    <dd class="col-sm-8">{{ estudante.emis }}</dd>
 
-                    <dt class="col-sm-4 text-muted">Enderesu</dt>
-                    <dd class="col-sm-8">
-                        {{ estudante.aldeia.aldeia }}, {{ estudante.suco.suco }},
-                        {{ estudante.subdistrito.subdistrito }}, {{ estudante.distrito.distrito }}
-                    </dd>
+                    <dt class="col-sm-4 text-muted">N.º Estudante</dt>
+                    <dd class="col-sm-8">{{ estudante.numero_estudante|default:"—" }}</dd>
 
                     <dt class="col-sm-4 text-muted">Data Matrikula</dt>
                     <dd class="col-sm-8">{{ estudante.data_matricula|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Naturalidade -->
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Naturalidade</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Distrito</dt>
+                    <dd class="col-sm-9">{{ estudante.distrito.distrito|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Subdistrito</dt>
+                    <dd class="col-sm-9">{{ estudante.subdistrito.subdistrito|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Suco</dt>
+                    <dd class="col-sm-9">{{ estudante.suco.suco|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Aldeia</dt>
+                    <dd class="col-sm-9">{{ estudante.aldeia.aldeia|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kontatu -->
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Kontatu</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Kontatu</dt>
+                    <dd class="col-sm-9">{{ estudante.kontatu|default:"—" }}</dd>
                 </dl>
             </div>
         </div>
@@ -197,7 +235,28 @@
         </div>
     </div>
 
+    <!-- Alumni -->
+    {% if estudante.is_alumni and alumni_record %}
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-mortarboard me-2"></i>Alumni
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Tinan Graduasaun</dt>
+                    <dd class="col-sm-9">{{ alumni_record.ano.ano }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Departamentu</dt>
+                    <dd class="col-sm-9">{{ alumni_record.estudante_classe.departamentu|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Transfer History -->
+    {% if transfers %}
     <div class="col-12">
         <div class="card table-card">
             <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between">
@@ -242,15 +301,12 @@
                                 {% endif %}
                             </td>
                         </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="6" class="text-center text-muted py-3">Seidauk iha transferénsia.</td>
-                        </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

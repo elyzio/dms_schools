@@ -14,26 +14,20 @@
         <i class="bi bi-person-workspace me-2"></i>Relatóriu Lista Funcionario
     </h5>
     <div class="btn-group btn-group-sm" role="group" aria-label="Muda Vista">
-        <a href="{% url 'report-teacher-table' %}{% if selected_ano %}?ano={{ selected_ano.id }}{% endif %}" class="btn btn-outline-primary active" title="Tabela">
+        <a href="{% url 'report-teacher-table' %}" class="btn btn-outline-primary active" title="Tabela">
             <i class="bi bi-table"></i>
         </a>
-        <a href="{% url 'report-teacher-chart' %}{% if selected_ano %}?ano={{ selected_ano.id }}{% endif %}" class="btn btn-outline-primary" title="Grafiku">
+        <a href="{% url 'report-teacher-chart' %}" class="btn btn-outline-primary" title="Grafiku">
             <i class="bi bi-bar-chart-line"></i>
+        </a>
+        <a href="{% url 'report-teacher-grau-eskalaon' %}" class="btn btn-outline-primary" title="Grau e Eskalaon">
+            <i class="bi bi-grid-3x3-gap"></i>
         </a>
     </div>
 </div>
 
 <!-- Filters -->
 <form method="get" class="row gx-2 gy-2 align-items-end mb-3">
-    <div class="col-auto">
-        <label class="form-label small text-muted mb-1">Tinan Letivu</label>
-        <select name="ano" class="form-select form-select-sm" onchange="this.form.submit()">
-            <option value="">Hotu-hotu (Atuál)</option>
-            {% for a in ano_list %}
-            <option value="{{ a.id }}" {% if selected_ano and selected_ano.id == a.id %}selected{% endif %}>{{ a.ano }}</option>
-            {% endfor %}
-        </select>
-    </div>
     <div class="col-auto">
         <label class="form-label small text-muted mb-1">Distritu</label>
         <select name="distrito" class="form-select form-select-sm">
@@ -44,21 +38,29 @@
         </select>
     </div>
     <div class="col-auto">
-        <label class="form-label small text-muted mb-1">Departamentu</label>
-        <select name="departamentu" class="form-select form-select-sm" {% if not selected_ano %}disabled{% endif %}>
-            <option value="">Hotu-hotu</option>
-            {% for dep in departamentu_list %}
-            <option value="{{ dep.id }}" {% if departamentu_filter == dep.id|stringformat:"s" %}selected{% endif %}>{{ dep.departamento }}</option>
-            {% endfor %}
-        </select>
-        {% if not selected_ano %}<small class="text-muted d-block">Hili tinan uluk</small>{% endif %}
-    </div>
-    <div class="col-auto">
         <label class="form-label small text-muted mb-1">Posisaun</label>
         <select name="posisaun" class="form-select form-select-sm">
             <option value="">Hotu-hotu</option>
             {% for val, label in posisaun_choices %}
             <option value="{{ val }}" {% if posisaun_filter == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Klase Hanorin</label>
+        <select name="klase" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for cl in classe_list %}
+            <option value="{{ cl.id }}" {% if klase_filter == cl.id|stringformat:"s" %}selected{% endif %}>{{ cl.classe }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Materia Hanorin</label>
+        <select name="materia" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for mat in materia_list %}
+            <option value="{{ mat.id }}" {% if materia_filter == mat.id|stringformat:"s" %}selected{% endif %}>{{ mat.materia }}</option>
             {% endfor %}
         </select>
     </div>

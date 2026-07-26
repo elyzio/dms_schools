@@ -5,6 +5,9 @@ from django.utils import timezone
 from django.core.validators import FileExtensionValidator
 from custom.models import Distrito, Subdistrito, Suco, Aldeia, Ano, Departamento, Classe, Turma
 from .utils import img_est, doc_est
+from main.utils import optimize_profile_image
+
+PROFILE_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp']
 
 # =============================================================================
 # ESTUDANTE MODELS
@@ -36,14 +39,22 @@ class Estudante(models.Model):
     is_transfer = models.BooleanField(default=False)
     is_alumni = models.BooleanField(default=False)
     data_matricula = models.DateField(blank=True, null=True, help_text="Data Matrikula")
-    imagem = models.ImageField(upload_to=img_est, null=True, blank=True)
+    imagem = models.ImageField(
+        upload_to=img_est, null=True, blank=True,
+        validators=[FileExtensionValidator(allowed_extensions=PROFILE_IMAGE_EXTENSIONS)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_delete = models.BooleanField(default=False)
-    
+
     def __str__(self):
         return f"{self.nome} ({self.emis})"
-    
+
+    def save(self, *args, **kwargs):
+        if self.imagem and not self.imagem._committed:
+            self.imagem = optimize_profile_image(self.imagem)
+        super().save(*args, **kwargs)
+
     class Meta:
         verbose_name = "Estudante"
         verbose_name_plural = "Estudante"

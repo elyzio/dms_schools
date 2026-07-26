@@ -172,7 +172,7 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {% if request.resolver_match.url_name == 'report-teacher-table' or request.resolver_match.url_name == 'report-teacher-chart' %}active{% endif %}"
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-teacher-table' or request.resolver_match.url_name == 'report-teacher-chart' or request.resolver_match.url_name == 'report-teacher-grau-eskalaon' or request.resolver_match.url_name == 'report-teacher-grau-eskalaon-detail' %}active{% endif %}"
                        href="{% url 'report-teacher-table' %}">
                         <i class="bi bi-dot"></i>Professor
                     </a>
@@ -397,7 +397,7 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {% if request.resolver_match.url_name == 'report-teacher-table' or request.resolver_match.url_name == 'report-teacher-chart' %}active{% endif %}"
+                    <a class="nav-link {% if request.resolver_match.url_name == 'report-teacher-table' or request.resolver_match.url_name == 'report-teacher-chart' or request.resolver_match.url_name == 'report-teacher-grau-eskalaon' or request.resolver_match.url_name == 'report-teacher-grau-eskalaon-detail' %}active{% endif %}"
                        href="{% url 'report-teacher-table' %}">
                         <i class="bi bi-dot"></i>Professor
                     </a>

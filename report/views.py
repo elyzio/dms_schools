@@ -1,11 +1,11 @@
 import json
 from django.shortcuts import render, get_object_or_404
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Count
 from main.mixins import not_teacher_required
 
 from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni
-from funcionario.models import Professor, ProfessorClasse
-from custom.models import Ano, Distrito, Classe, Turma, Departamento
+from funcionario.models import Professor, ProfessorMateria
+from custom.models import Ano, Distrito, Classe, Turma, Departamento, Materia
 
 from .charts import (
     get_students_by_sex,
@@ -287,14 +287,9 @@ def report_alumni_year_detail_view(request, ano_id):
 
     alumni = list(alumni_qs)
 
-    groups = {}
-    for alum in alumni:
-        dep_name = alum.estudante_classe.departamentu.departamento
-        groups.setdefault(dep_name, []).append(alum)
-
     context = {
         'ano': ano,
-        'groups': sorted(groups.items()),
+        'alumni': alumni,
         'total': len(alumni),
         'departamentu_obj': departamentu_obj,
     }
@@ -322,60 +317,95 @@ def report_alumni_chart_view(request):
 
 
 # =============================================================================
-# TEACHER — table (optional year filter) + chart
+# TEACHER — table + chart
 # =============================================================================
 
 @not_teacher_required
 def report_teacher_table_view(request):
-    ano_id = request.GET.get('ano', '').strip()
-    selected_ano = Ano.objects.filter(id=ano_id).first() if ano_id else None
-
     qs = Professor.objects.filter(is_active=True, is_delete=False).select_related('distrito')
 
     distrito = request.GET.get('distrito', '').strip()
     posisaun = request.GET.get('posisaun', '').strip()
-    departamentu = request.GET.get('departamentu', '').strip()
+    klase = request.GET.get('klase', '').strip()
+    materia = request.GET.get('materia', '').strip()
 
     if distrito:
         qs = qs.filter(distrito_id=distrito)
     if posisaun:
         qs = qs.filter(posisaun_prof=posisaun)
-    if selected_ano:
-        pc_qs = ProfessorClasse.objects.filter(ano=selected_ano)
-        if departamentu:
-            pc_qs = pc_qs.filter(departamento_id=departamentu)
-        qs = qs.filter(id__in=pc_qs.values_list('professor_id', flat=True))
+    if klase or materia:
+        pm_qs = ProfessorMateria.objects.filter(is_active=True)
+        if klase:
+            pm_qs = pm_qs.filter(classe_id=klase)
+        if materia:
+            pm_qs = pm_qs.filter(materia_id=materia)
+        qs = qs.filter(id__in=pm_qs.values_list('professor_id', flat=True))
 
     qs = qs.distinct().order_by('nome')
 
     context = {
         'professores': qs,
-        'ano_list': Ano.objects.order_by('-ano'),
-        'selected_ano': selected_ano,
         'distrito_list': Distrito.objects.all(),
-        'departamentu_list': Departamento.objects.all(),
         'posisaun_choices': Professor.POSISAUN,
+        'classe_list': Classe.objects.all(),
+        'materia_list': Materia.objects.order_by('materia'),
         'distrito_filter': distrito,
         'posisaun_filter': posisaun,
-        'departamentu_filter': departamentu,
-        'has_filters': any([distrito, posisaun, departamentu, ano_id]),
+        'klase_filter': klase,
+        'materia_filter': materia,
+        'has_filters': any([distrito, posisaun, klase, materia]),
     }
     return render(request, 'report/professor/professor_table.html', context)
 
 
 @not_teacher_required
 def report_teacher_chart_view(request):
-    ano_id = request.GET.get('ano', '').strip()
-    selected_ano = Ano.objects.filter(id=ano_id).first() if ano_id else None
-
     context = {
-        'ano_list': Ano.objects.order_by('-ano'),
-        'selected_ano': selected_ano,
         'teachers_by_sex': json.dumps(get_teachers_by_sex()),
         'teachers_by_distrito': json.dumps(get_teachers_by_distrito_chart()),
         'teachers_by_posisaun': json.dumps(get_teachers_by_posisaun_chart()),
         'teachers_by_estadu': json.dumps(get_teachers_by_estadu()),
         'teachers_by_nivel': json.dumps(get_teachers_by_nivel()),
-        'teachers_by_departamentu': json.dumps(get_teachers_by_departamentu_chart(selected_ano)),
+        'teachers_by_departamentu': json.dumps(get_teachers_by_departamentu_chart()),
     }
     return render(request, 'report/professor/professor_chart.html', context)
+
+
+@not_teacher_required
+def report_teacher_grau_eskalaon_view(request):
+    counts = {
+        (d['grau'], d['eskalaon']): d['total']
+        for d in Professor.objects.filter(
+            is_active=True, is_delete=False, grau__isnull=False, eskalaon__isnull=False,
+        ).values('grau', 'eskalaon').annotate(total=Count('id'))
+    }
+
+    rows = []
+    for grau_val, grau_label in Professor.GRAU_CHOICES:
+        cells = [
+            {'eskalaon': eskalaon_val, 'total': counts.get((grau_val, eskalaon_val), 0)}
+            for eskalaon_val, _ in Professor.ESKALAON_CHOICES
+        ]
+        rows.append({'grau': grau_val, 'grau_label': grau_label, 'cells': cells})
+
+    context = {
+        'rows': rows,
+        'eskalaon_choices': Professor.ESKALAON_CHOICES,
+    }
+    return render(request, 'report/professor/professor_grau_eskalaon.html', context)
+
+
+@not_teacher_required
+def report_teacher_grau_eskalaon_detail_view(request, grau, eskalaon):
+    professores = Professor.objects.filter(
+        is_active=True, is_delete=False, grau=grau, eskalaon=eskalaon,
+    ).select_related('distrito').order_by('nome')
+
+    context = {
+        'professores': professores,
+        'grau': grau,
+        'eskalaon': eskalaon,
+        'grau_label': dict(Professor.GRAU_CHOICES).get(grau, grau),
+        'eskalaon_label': dict(Professor.ESKALAON_CHOICES).get(eskalaon, eskalaon),
+    }
+    return render(request, 'report/professor/professor_grau_eskalaon_detail.html', context)

@@ -53,10 +53,10 @@ class ProfessorDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['classes'] = self.object.professorclasse_set.select_related(
-            'ano', 'classe', 'turma'
+            'ano', 'departamento', 'classe', 'turma'
         ).order_by('-ano__ano')
         ctx['materias'] = self.object.professormateria_set.select_related(
-            'materia', 'classe'
+            'materia', 'materia__departamentu', 'classe'
         ).order_by('classe__classe')
         try:
             ctx['professor_user'] = self.object.professoruser

@@ -5,7 +5,7 @@ from .views import (
     estudante_delete_view, estudante_matricula_create_view,
     estudante_transfer_create_view,
     estudante_passa_view, estudante_passa_list_view,
-    estudante_reinskrisaun_list_view,
+    estudante_reinskrisaun_list_view, estudante_reinskrisaun_list_table_view,
     estudante_alumni_candidates_view, estudante_alumni_list_view, estudante_alumni_create_view,
     estudante_classe_view,
 )
@@ -15,6 +15,7 @@ urlpatterns = [
     path('criar/', estudante_create_view, name='estudante-create'),
     path('passa/', estudante_passa_list_view, name='estudante-passa-list'),
     path('reinskrisaun/', estudante_reinskrisaun_list_view, name='estudante-reinskrisaun-list'),
+    path('reinskrisaun/table/', estudante_reinskrisaun_list_table_view, name='estudante-reinskrisaun-list-table'),
     path('alumni/', estudante_alumni_candidates_view, name='estudante-alumni-candidates'),
     path('alumni/lista/', estudante_alumni_list_view, name='estudante-alumni-list'),
     path('minha-klase/', estudante_classe_view, name='estudante-classe-list'),

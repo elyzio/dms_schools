@@ -17,12 +17,12 @@
     </h5>
     <div class="d-flex gap-2">
         {% if request.user|is_teacher %}
-        <a href="{% url 'professor-self-update' %}" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-pencil me-1"></i>Atualiza Perfil
+        <a href="{% url 'professor-self-update' %}" class="btn btn-sm btn-outline-secondary" title="Atualiza Perfil">
+            <i class="bi bi-pencil"></i>
         </a>
         {% else %}
-        <a href="{% url 'professor-update' professor.pk %}" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-pencil me-1"></i>Edita
+        <a href="{% url 'professor-update' professor.pk %}" class="btn btn-sm btn-outline-secondary" title="Edita">
+            <i class="bi bi-pencil"></i>
         </a>
         <a href="{% url 'professor-user-password' professor.pk %}" class="btn btn-sm btn-outline-secondary">
             <i class="bi bi-key me-1"></i>Troka Password
@@ -66,7 +66,6 @@
                     {% else %}
                     <span class="badge bg-danger">Inativo</span>
                     {% endif %}
-                    <span class="badge bg-secondary">{{ professor.get_estadu_display }}</span>
                 </div>
                 {% if professor_user %}
                 <div class="mt-3 p-2 bg-light rounded">
@@ -84,21 +83,12 @@
         </div>
     </div>
 
-    <!-- Info -->
+    <!-- Identidade Pessoal & Informasaun -->
     <div class="col-md-8">
         <div class="card shadow-sm mb-3">
-            <div class="card-header bg-white fw-semibold">Informasaun Pessoal</div>
+            <div class="card-header bg-white fw-semibold">Identidade Pessoal</div>
             <div class="card-body">
                 <dl class="row mb-0">
-                    <dt class="col-sm-4 text-muted">N.º Emis Professor</dt>
-                    <dd class="col-sm-8">{{ professor.emis_prof|default:"—" }}</dd>
-
-                    <dt class="col-sm-4 text-muted">N.º Funcionario</dt>
-                    <dd class="col-sm-8">{{ professor.numero_funcionario|default:"—" }}</dd>
-
-                    <dt class="col-sm-4 text-muted">N.º Eleitoral</dt>
-                    <dd class="col-sm-8">{{ professor.eleitoral_prof|default:"—" }}</dd>
-
                     <dt class="col-sm-4 text-muted">Sexu</dt>
                     <dd class="col-sm-8">{{ professor.get_sexu_display }}</dd>
 
@@ -108,26 +98,116 @@
                     <dt class="col-sm-4 text-muted">Fatin Moris</dt>
                     <dd class="col-sm-8">{{ professor.fatin_moris|default:"—" }}</dd>
 
-                    <dt class="col-sm-4 text-muted">Nivel Akademiku</dt>
-                    <dd class="col-sm-8">{{ professor.get_nivel_akademiku_display }}</dd>
+                    <dt class="col-sm-4 text-muted">Hela Fatin</dt>
+                    <dd class="col-sm-8">{{ professor.hela_fatin|default:"—" }}</dd>
 
-                    <dt class="col-sm-4 text-muted">Grau Akademiku</dt>
-                    <dd class="col-sm-8">{{ professor.grau_akademiku|default:"—" }}</dd>
+                    <dt class="col-sm-4 text-muted">Nacionalidade</dt>
+                    <dd class="col-sm-8">{{ professor.nacionalidade }}</dd>
 
-                    <dt class="col-sm-4 text-muted">Data Kontratadu</dt>
-                    <dd class="col-sm-8">{{ professor.data_contratacao|default:"—" }}</dd>
+                    <dt class="col-sm-4 text-muted">Estadu Civil</dt>
+                    <dd class="col-sm-8">{{ professor.get_estadu_civil_display|default:"—" }}</dd>
 
-                    <dt class="col-sm-4 text-muted">Kontatu</dt>
-                    <dd class="col-sm-8">{{ professor.kontatu|default:"—" }}</dd>
+                    <dt class="col-sm-4 text-muted">N.º Eleitoral</dt>
+                    <dd class="col-sm-8">{{ professor.eleitoral_prof|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
 
-                    <dt class="col-sm-4 text-muted">Email</dt>
-                    <dd class="col-sm-8">{{ professor.email|default:"—" }}</dd>
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Informasaun</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">PMIS</dt>
+                    <dd class="col-sm-8">{{ professor.emis_prof|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
 
-                    <dt class="col-sm-4 text-muted">Enderesu</dt>
-                    <dd class="col-sm-8">
-                        {{ professor.aldeia.aldeia }}, {{ professor.suco.suco }},
-                        {{ professor.subdistrito.subdistrito }}, {{ professor.distrito.distrito }}
-                    </dd>
+    <!-- Kontatu -->
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Kontatu</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Kontatu</dt>
+                    <dd class="col-sm-9">{{ professor.kontatu|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Email</dt>
+                    <dd class="col-sm-9">{{ professor.email|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Naturalidade -->
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Naturalidade</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Distrito</dt>
+                    <dd class="col-sm-9">{{ professor.distrito.distrito|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Subdistrito</dt>
+                    <dd class="col-sm-9">{{ professor.subdistrito.subdistrito|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Suco</dt>
+                    <dd class="col-sm-9">{{ professor.suco.suco|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Aldeia</dt>
+                    <dd class="col-sm-9">{{ professor.aldeia.aldeia|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Akademiku -->
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Akademiku</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Nivel Akademiku</dt>
+                    <dd class="col-sm-9">{{ professor.get_nivel_akademiku_display }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Grau Akademiku</dt>
+                    <dd class="col-sm-9">{{ professor.grau_akademiku|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Administrativu -->
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Administrativu</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Estadu</dt>
+                    <dd class="col-sm-9">{{ professor.get_estadu_display }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Data Kontratadu</dt>
+                    <dd class="col-sm-9">{{ professor.data_contratacao|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Payroll</dt>
+                    <dd class="col-sm-9">{% if professor.payroll %}${{ professor.payroll }}{% else %}—{% endif %}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Klassifikasaun Karera -->
+    <div class="col-12">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">Klassifikasaun Karera</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 text-muted">Grau</dt>
+                    <dd class="col-sm-9">{{ professor.get_grau_display|default:"—" }}</dd>
+
+                    <dt class="col-sm-3 text-muted">Eskalaon</dt>
+                    <dd class="col-sm-9">{{ professor.get_eskalaon_display|default:"—" }}</dd>
                 </dl>
             </div>
         </div>
@@ -194,6 +274,7 @@
                         <tr>
                             <th>Materia</th>
                             <th>Klase</th>
+                            <th>Departamentu</th>
                             <th>Ativu</th>
                         </tr>
                     </thead>
@@ -202,6 +283,7 @@
                         <tr>
                             <td>{{ pm.materia }}</td>
                             <td>{{ pm.classe }}</td>
+                            <td>{{ pm.materia.departamentu|default:"Jerál" }}</td>
                             <td>
                                 {% if pm.is_active %}
                                 <span class="badge bg-success">Sim</span>
@@ -212,7 +294,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="3" class="text-center text-muted py-3">Seidauk iha atribuisaun materia.</td>
+                            <td colspan="4" class="text-center text-muted py-3">Seidauk iha atribuisaun materia.</td>
                         </tr>
                         {% endfor %}
                     </tbody>

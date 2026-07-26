@@ -1,0 +1,69 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block title %}Funcionario — Grau e Eskalaon — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'report-tabela' %}">Relatóriu</a></li>
+<li class="breadcrumb-item active">Funcionario — Grau e Eskalaon</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0">
+        <i class="bi bi-grid-3x3-gap me-2"></i>Relatóriu Grau e Eskalaon Funcionario
+    </h5>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Muda Vista">
+        <a href="{% url 'report-teacher-table' %}" class="btn btn-outline-primary" title="Tabela">
+            <i class="bi bi-table"></i>
+        </a>
+        <a href="{% url 'report-teacher-chart' %}" class="btn btn-outline-primary" title="Grafiku">
+            <i class="bi bi-bar-chart-line"></i>
+        </a>
+        <a href="{% url 'report-teacher-grau-eskalaon' %}" class="btn btn-outline-primary active" title="Grau e Eskalaon">
+            <i class="bi bi-grid-3x3-gap"></i>
+        </a>
+    </div>
+</div>
+
+<p class="text-muted small mb-3">Klika iha numeru atu haree lista funcionario ho Grau/Eskalaon ne'e.</p>
+
+<div class="card table-card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0 text-center w-100">
+                <thead class="table-light">
+                    <tr>
+                        <th rowspan="2" class="align-middle bg-success-subtle">Grau</th>
+                        <th colspan="{{ eskalaon_choices|length }}" class="bg-primary-subtle">Eskalaon</th>
+                    </tr>
+                    <tr>
+                        {% for val, label in eskalaon_choices %}
+                        <th class="bg-primary-subtle">{{ label }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <th class="bg-success-subtle">{{ row.grau_label }}</th>
+                        {% for cell in row.cells %}
+                        <td>
+                            {% if cell.total %}
+                            <a href="{% url 'report-teacher-grau-eskalaon-detail' row.grau cell.eskalaon %}"
+                               class="fw-semibold text-decoration-none">
+                                {{ cell.total }}
+                            </a>
+                            {% else %}
+                            <span class="text-muted">0</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

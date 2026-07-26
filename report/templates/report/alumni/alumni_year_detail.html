@@ -48,35 +48,25 @@
                     <th>Naran</th>
                     <th>EMIS</th>
                     <th>Sexu</th>
+                    <th>Departamentu</th>
                     <th>Distritu</th>
                     <th>Data Alumni</th>
                 </tr>
             </thead>
             <tbody>
-                {% for departamentu, alumni_list in groups %}
-                <tr class="table-light">
-                    <td class="fw-semibold">
-                        <i class="bi bi-diagram-3 me-1"></i>{{ departamentu }}
-                        <span class="text-muted fw-normal">({{ alumni_list|length }})</span>
-                    </td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                </tr>
-                {% for alum in alumni_list %}
+                {% for alum in alumni %}
                 <tr>
-                    <td class="ps-4">
+                    <td>
                         <a href="{% url 'estudante-detail' alum.estudante.pk %}" class="fw-semibold text-decoration-none">
                             {{ alum.estudante.nome }}
                         </a>
                     </td>
                     <td><span class="font-monospace small">{{ alum.estudante.emis }}</span></td>
                     <td>{{ alum.estudante.get_sexu_display }}</td>
+                    <td>{{ alum.estudante_classe.departamentu.departamento|default:"—" }}</td>
                     <td>{{ alum.estudante.distrito.distrito|default:"—" }}</td>
                     <td>{{ alum.data_alumni }}</td>
                 </tr>
-                {% endfor %}
                 {% endfor %}
             </tbody>
         </table>
@@ -103,7 +93,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     new DataTable('#reportAlumniDetailTable', {
-        ordering: false,
+        order: [[0, 'asc']],
         language: {
             search: 'Buka:',
             lengthMenu: 'Hatudu _MENU_ rejistu',

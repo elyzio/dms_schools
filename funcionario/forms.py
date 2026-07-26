@@ -15,6 +15,7 @@ class ProfessorForm(forms.ModelForm):
             'kontatu', 'hela_fatin', 'email',
             'estadu', 'posisaun_prof', 'nivel_akademiku', 'grau_akademiku',
             'numero_funcionario', 'data_contratacao', 'estadu_civil',
+            'grau', 'eskalaon', 'payroll',
             'is_active', 'imagem',
         ]
         widgets = {
@@ -31,7 +32,10 @@ class ProfessorForm(forms.ModelForm):
             'data_contratacao': 'Data Kontratu',
             'numero_funcionario': 'No. Funcionario',
             'nivel_akademiku': 'Nivel Akademiku',
-            'grau_akademiku': 'Grau Akademiku'
+            'grau_akademiku': 'Grau Akademiku',
+            'grau': 'Grau',
+            'eskalaon': 'Eskalaon',
+            'payroll': 'Payroll',
         }
 
     def __init__(self, *args, **kwargs):
@@ -82,6 +86,11 @@ class ProfessorForm(forms.ModelForm):
                     Column('nivel_akademiku', css_class='col-md-4'),
                     Column('grau_akademiku', css_class='col-md-4'),
                     Column('data_contratacao', css_class='col-md-4'),
+                ),
+                Row(
+                    Column('grau', css_class='col-md-4'),
+                    Column('eskalaon', css_class='col-md-4'),
+                    Column('payroll', css_class='col-md-4'),
                 ),
                 Row(
                     Column('is_active', css_class='col-md-3'),
@@ -161,13 +170,17 @@ class ProfessorUserPasswordChangeForm(forms.Form):
 class ProfessorSelfUpdateForm(forms.ModelForm):
     """Form for professors to update their own non-principal data."""
 
-    _DISABLED = ['nome', 'emis_prof', 'numero_funcionario', 'posisaun_prof', 'estadu', 'data_contratacao']
+    _DISABLED = [
+        'nome', 'emis_prof', 'numero_funcionario', 'posisaun_prof', 'estadu', 'data_contratacao',
+        'grau', 'eskalaon', 'payroll',
+    ]
 
     class Meta:
         model = Professor
         fields = [
             # disabled — shown but locked
             'nome', 'emis_prof', 'numero_funcionario', 'posisaun_prof', 'estadu', 'data_contratacao',
+            'grau', 'eskalaon', 'payroll',
             # editable
             'sexu', 'estadu_civil', 'data_moris', 'fatin_moris', 'nacionalidade',
             'eleitoral_prof',
@@ -190,6 +203,9 @@ class ProfessorSelfUpdateForm(forms.ModelForm):
             'eleitoral_prof': 'No. Eleitoral',
             'nivel_akademiku': 'Nivel Akademiku',
             'grau_akademiku': 'Grau Akademiku',
+            'grau': 'Grau',
+            'eskalaon': 'Eskalaon',
+            'payroll': 'Payroll',
         }
 
     def __init__(self, *args, **kwargs):
@@ -210,6 +226,11 @@ class ProfessorSelfUpdateForm(forms.ModelForm):
                     Column('posisaun_prof', css_class='col-md-4'),
                     Column('estadu', css_class='col-md-4'),
                     Column('data_contratacao', css_class='col-md-4'),
+                ),
+                Row(
+                    Column('grau', css_class='col-md-4'),
+                    Column('eskalaon', css_class='col-md-4'),
+                    Column('payroll', css_class='col-md-4'),
                 ),
             ),
             Fieldset(

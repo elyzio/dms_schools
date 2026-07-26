@@ -12,6 +12,8 @@ from .views import (
     report_alumni_year_detail_view,
     report_teacher_table_view,
     report_teacher_chart_view,
+    report_teacher_grau_eskalaon_view,
+    report_teacher_grau_eskalaon_detail_view,
 )
 
 urlpatterns = [
@@ -30,4 +32,10 @@ urlpatterns = [
 
     path('funcionario/tabela/', report_teacher_table_view, name='report-teacher-table'),
     path('funcionario/grafiku/', report_teacher_chart_view, name='report-teacher-chart'),
+    path('funcionario/grau-eskalaon/', report_teacher_grau_eskalaon_view, name='report-teacher-grau-eskalaon'),
+    path(
+        'funcionario/grau-eskalaon/<str:grau>/<str:eskalaon>/',
+        report_teacher_grau_eskalaon_detail_view,
+        name='report-teacher-grau-eskalaon-detail',
+    ),
 ]

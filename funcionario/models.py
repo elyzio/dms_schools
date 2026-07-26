@@ -5,6 +5,9 @@ from django.utils import timezone
 from django.core.validators import FileExtensionValidator
 from custom.models import Ano, Departamento, Classe, Turma, Materia, Distrito, Subdistrito, Suco, Aldeia
 from .utils import *
+from main.utils import optimize_profile_image
+
+PROFILE_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp']
 
 # =============================================================================
 # PROFESSOR MODELS
@@ -50,7 +53,11 @@ class Professor(models.Model):
         ('M', 'Mane'),
         ('F', 'Feto'),
     ]
-    
+
+    GRAU_CHOICES = [(c, c) for c in 'ABCDEFG']
+
+    ESKALAON_CHOICES = [(str(n), str(n)) for n in range(1, 11)]
+
     nome = models.CharField(max_length=255)
     sexu = models.CharField(max_length=1, choices=SEXU_CHOICES)
     eleitoral_prof = models.CharField(max_length=50)
@@ -71,18 +78,29 @@ class Professor(models.Model):
     grau_akademiku = models.CharField(max_length=100, null=True, blank=True)
     numero_funcionario = models.CharField(max_length=50, unique=True, null=True, blank=True)
     posisaun_prof = models.CharField(max_length=40, null=True, blank=True, choices=POSISAUN)
+    grau = models.CharField(max_length=1, choices=GRAU_CHOICES, null=True, blank=True)
+    eskalaon = models.CharField(max_length=2, choices=ESKALAON_CHOICES, null=True, blank=True)
+    payroll = models.CharField(max_length=20, null=True, blank=True, help_text="Salário (numeru de'it, sein '$')")
     data_contratacao = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     estadu_civil = models.CharField(max_length=20, choices=CIVIL_STATUS_CHOICES, blank=True)
     email = models.EmailField(null=True, blank=True)
-    imagem = models.ImageField(upload_to=img_prof, null=True, blank=True)
+    imagem = models.ImageField(
+        upload_to=img_prof, null=True, blank=True,
+        validators=[FileExtensionValidator(allowed_extensions=PROFILE_IMAGE_EXTENSIONS)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_delete = models.BooleanField(default=False)
-    
+
     def __str__(self):
         return f"{self.nome} ({self.numero_funcionario})"
-    
+
+    def save(self, *args, **kwargs):
+        if self.imagem and not self.imagem._committed:
+            self.imagem = optimize_profile_image(self.imagem)
+        super().save(*args, **kwargs)
+
     class Meta:
         verbose_name = "Funcionario"
         verbose_name_plural = "Funcionario"

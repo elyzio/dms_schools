@@ -87,6 +87,9 @@ def estudante_detail_view(request, pk):
         'transfers': estudante.estudantetransfer_set.select_related(
             'estudante_classe__classe', 'estudante_classe__departamentu',
         ).order_by('-data_transfer'),
+        'alumni_record': estudante.estudantealumni_set.select_related(
+            'ano', 'estudante_classe__departamentu',
+        ).first(),
     })
 
 
@@ -210,6 +213,51 @@ def estudante_passa_list_view(request):
 # =============================================================================
 # REINSKRISAUN ESTUDANTE (Re-enrollment)
 # =============================================================================
+@not_teacher_required
+def estudante_reinskrisaun_list_table_view(request):
+    active_ano = Ano.objects.filter(is_active=True).first()
+    
+    last_ano = None
+    if active_ano:
+        last_ano = Ano.objects.filter(
+            is_active=False, ano__lt=active_ano.ano,
+        ).order_by('-ano').first()
+
+    dept = {f"{de.departamento} {de.sigla}" for de in Departamento.objects.all()}
+    print(dept)
+
+    # est = []
+    # for dep in dept:
+    #     est_dep = EstudanteClasse.objects.filter(departamentu=dep, ano=last_ano).count()
+    #     est.append(est_dep)
+    # print(est)
+    candidates = []
+    if active_ano and last_ano:
+        classe_order = list(Classe.objects.order_by('classe'))
+        next_classe_map = {
+            classe_order[i].id: classe_order[i + 1]
+            for i in range(len(classe_order) - 1)
+        }
+        candidates = list(EstudanteClasse.objects.filter(
+            ano=last_ano, estudante__is_active=True, estudante__is_delete=False,
+        ).exclude(
+            estudante__estudanteclasse__ano=active_ano,
+        ).select_related('estudante', 'classe', 'turma', 'departamentu').order_by(
+            'classe__classe', 'turma__turma', 'estudante__nome'
+        ))
+        for ec in candidates:
+            if ec.is_passa:
+                # passed -> advance to next grade; None if already at the final grade (-> alumni)
+                ec.suggested_classe = next_classe_map.get(ec.classe_id)
+            else:
+                # not passed (False/None) -> repeat the same grade
+                ec.suggested_classe = ec.classe
+    # print(candidates)
+
+    return render(request, 'estudante/estudanteReinskrisaun/table.html', {
+        'title':'Reinkrisaun Table'
+    })
+
 
 @not_teacher_required
 def estudante_reinskrisaun_list_view(request):
