@@ -1,0 +1,152 @@
+{% extends 'main/base.html' %}
+{% load static %}
+{% load role_tags %}
+
+{% block title %}{{ title }} — {{ classe }} {{ departamentu.sigla|default:departamentu.departamento }} — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'estudante-list' %}">Estudante</a></li>
+<li class="breadcrumb-item"><a href="{% url 'estudante-reinskrisaun-list' %}">Reinskrisaun</a></li>
+<li class="breadcrumb-item active">{{ title }}</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0">
+        <i class="bi bi-arrow-repeat me-2"></i>{{ title }}
+        <span class="text-muted fw-normal">— {{ classe }} / {{ departamentu.sigla|default:departamentu.departamento }}</span>
+    </h5>
+    <a href="{% url 'estudante-reinskrisaun-list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Fila Ba Matriz
+    </a>
+</div>
+
+<!-- Turma filter -->
+<form method="get" class="row gx-2 gy-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">
+            Turma
+            {% if kind == 'done' %}<span class="text-muted">(tinan {{ active_ano.ano }})</span>{% else %}<span class="text-muted">(tinan {{ last_ano.ano }})</span>{% endif %}
+        </label>
+        <select name="turma" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Hotu-hotu</option>
+            {% for tm in turma_options %}
+            <option value="{{ tm.id }}" {% if turma_filter == tm.id|stringformat:"s" %}selected{% endif %}>{{ tm.turma }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% if turma_filter %}
+    <div class="col-auto">
+        <a href="?" class="btn btn-outline-danger btn-sm"><i class="bi bi-x"></i></a>
+    </div>
+    {% endif %}
+</form>
+
+<div class="card table-card">
+    <div class="card-body">
+        <table id="reinskrisaunDrillTable" class="table table-hover table-bordered align-middle mb-0 w-100">
+            <thead class="table-light">
+                <tr>
+                    <th>No.</th>
+                    <th>Naran Kompletu</th>
+                    <th>Klase Anterior</th>
+                    <th>Novu Inskrisaun</th>
+                    <th class="text-end">Aksaun</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ec in rows %}
+                <tr>
+                    <td class="text-muted small">{{ forloop.counter }}</td>
+                    <td>
+                        <a href="{% url 'estudante-detail' ec.estudante.pk %}" class="fw-semibold text-decoration-none">
+                            {{ ec.estudante.nome }}
+                        </a>
+                    </td>
+                    <td><span class="font-monospace small">{{ ec.departamentu.sigla|default:ec.departamentu.departamento }}/{{ ec.classe }}/{{ ec.turma }}</span></td>
+                    <td>
+                        {% if ec.novo_ec %}
+                        <span class="font-monospace small">{{ ec.novo_ec.departamentu.sigla|default:ec.novo_ec.departamentu.departamento }}/{{ ec.novo_ec.classe }}/{{ ec.novo_ec.turma }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if request.user|is_admin %}
+                            {% if ec.has_reenrolled %}
+                            <a href="{% url 'estudante-detail' ec.estudante.pk %}" class="btn btn-sm btn-outline-info">
+                                <i class="bi bi-eye me-1"></i>Haree Detalha
+                            </a>
+                            {% elif ec.suggested_classe %}
+                            <a href="{% url 'estudante-matricula' ec.estudante.pk %}?classe={{ ec.suggested_classe.id }}&departamentu={{ ec.departamentu_id }}&turma={{ ec.turma_id }}"
+                               class="btn btn-sm btn-primary">
+                                <i class="bi bi-arrow-repeat me-1"></i>Reinskrisaun ba {{ ec.suggested_classe }}
+                            </a>
+                            {% elif ec.is_passa %}
+                            <form method="post" action="{% url 'estudante-alumni-create' ec.estudante.pk %}" class="d-inline"
+                                  onsubmit="return confirm('Hatama {{ ec.estudante.nome }} ba Alumni?')">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-secondary">
+                                    <i class="bi bi-mortarboard me-1"></i>Hatama ba Alumni
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted small">Seidauk passa</span>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/datatables/css/dataTables.bootstrap5.min.css' %}">
+<link rel="stylesheet" href="{% static 'assets/datatables/css/buttons.bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/jquery/js/jquery-3.7.1.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/jszip/js/jszip.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/pdfmake.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/vfs_fonts.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.html5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.print.min.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    new DataTable('#reinskrisaunDrillTable', {
+        order: [[1, 'asc']],
+        columnDefs: [
+            { targets: 0, orderable: false, searchable: false },
+            { targets: -1, orderable: false, searchable: false },
+        ],
+        language: {
+            search: 'Buka:',
+            lengthMenu: 'Hatudu _MENU_ rejistu',
+            info: 'Hatudu _START_ to _END_ husi _TOTAL_ rejistu',
+            infoEmpty: 'Laiha rejistu',
+            infoFiltered: '(filtradu husi _MAX_ rejistu totál)',
+            paginate: { previous: 'Anterior', next: 'Tuir Mai' },
+            emptyTable: 'Laiha dadus iha tabela ne\'e',
+        },
+        layout: {
+            topStart: {
+                buttons: [
+                    { extend: 'copy',  text: '<i class="bi bi-clipboard"></i> Copy',  className: 'btn btn-sm' },
+                    { extend: 'excel', text: '<i class="bi bi-file-earmark-excel"></i> Excel', className: 'btn btn-sm' },
+                    { extend: 'pdf',   text: '<i class="bi bi-file-earmark-pdf"></i> PDF',   className: 'btn btn-sm' },
+                    { extend: 'print', text: '<i class="bi bi-printer"></i> Print',           className: 'btn btn-sm' },
+                ],
+            },
+        },
+    });
+});
+</script>
+{% endblock %}

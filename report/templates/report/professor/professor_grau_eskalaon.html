@@ -31,24 +31,24 @@
 <div class="card table-card">
     <div class="card-body">
         <div class="table-responsive">
-            <table class="table table-bordered table-hover align-middle mb-0 text-center w-100">
+            <table class="table table-hover align-middle mb-0 text-center w-100">
                 <thead class="table-light">
                     <tr>
-                        <th rowspan="2" class="align-middle bg-success-subtle">Grau</th>
-                        <th colspan="{{ eskalaon_choices|length }}" class="bg-primary-subtle">Eskalaon</th>
+                        <th rowspan="2" class="align-middle bg-success-subtle border border-dark">Grau</th>
+                        <th colspan="{{ eskalaon_choices|length }}" class="bg-primary-subtle border border-dark">Eskalaon</th>
                     </tr>
                     <tr>
                         {% for val, label in eskalaon_choices %}
-                        <th class="bg-primary-subtle">{{ label }}</th>
+                        <th class="bg-primary-subtle border border-dark">{{ label }}</th>
                         {% endfor %}
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in rows %}
                     <tr>
-                        <th class="bg-success-subtle">{{ row.grau_label }}</th>
+                        <th class="bg-success-subtle border border-dark">{{ row.grau_label }}</th>
                         {% for cell in row.cells %}
-                        <td>
+                        <td class="border border-dark">
                             {% if cell.total %}
                             <a href="{% url 'report-teacher-grau-eskalaon-detail' row.grau cell.eskalaon %}"
                                class="fw-semibold text-decoration-none">
@@ -62,6 +62,14 @@
                     </tr>
                     {% endfor %}
                 </tbody>
+                <tfoot>
+                    <tr class="table-secondary fw-semibold">
+                        <th class="bg-success-subtle border border-dark">Total ({{ grand_total }})</th>
+                        {% for t in eskalaon_totals %}
+                        <td class="border border-dark">{{ t }}</td>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
             </table>
         </div>
     </div>

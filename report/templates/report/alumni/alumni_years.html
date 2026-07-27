@@ -24,27 +24,28 @@
 
 <div class="card table-card">
     <div class="card-body">
-        <table class="table table-hover table-bordered align-middle mb-0">
+        <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Tinan Graduasaun</th>
-                    <th class="text-end">Total</th>
+                    <th class="border border-dark">Tinan Graduasaun</th>
+                    <th class="text-end border border-dark">Total</th>
                     {% for dep in departamentos %}
-                    <th class="text-end" title="{{ dep.departamento }}">{{ dep.sigla|default:dep.departamento }}</th>
+                    <th class="text-end border border-dark" title="{{ dep.departamento }}">{{ dep.sigla|default:dep.departamento }}</th>
                     {% endfor %}
                 </tr>
             </thead>
             <tbody>
                 {% for row in rows %}
                 <tr>
-                    <td class="fw-semibold">{{ row.ano }}</td>
-                    <td class="text-end">
+                    <td class="fw-semibold border border-dark">{{ row.ano }}</td>
+                    <td class="text-end border border-dark">
                         <a href="{% url 'report-alumni-year-detail' row.ano_id %}" class="fw-semibold text-decoration-none">
                             {{ row.total }}
                         </a>
                     </td>
                     {% for dep in row.deps %}
-                    <td class="text-end">
+                    <td class="text-end border border-dark">
                         {% if dep.total %}
                         <a href="{% url 'report-alumni-year-detail' row.ano_id %}?departamentu={{ dep.departamentu_id }}"
                            class="text-decoration-none">{{ dep.total }}</a>
@@ -55,10 +56,22 @@
                     {% endfor %}
                 </tr>
                 {% empty %}
-                <tr><td colspan="{{ departamentos|length|add:2 }}" class="text-center text-muted py-4">Seidauk iha alumni rejistadu.</td></tr>
+                <tr><td colspan="{{ departamentos|length|add:2 }}" class="text-center text-muted py-4 border border-dark">Seidauk iha alumni rejistadu.</td></tr>
                 {% endfor %}
             </tbody>
+            {% if rows %}
+            <tfoot>
+                <tr class="table-secondary fw-semibold">
+                    <th class="border border-dark">Total</th>
+                    <td class="text-end border border-dark">{{ grand_total }}</td>
+                    {% for dt in dept_totals %}
+                    <td class="text-end border border-dark">{{ dt }}</td>
+                    {% endfor %}
+                </tr>
+            </tfoot>
+            {% endif %}
         </table>
+        </div>
     </div>
 </div>
 {% endblock %}

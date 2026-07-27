@@ -1,5 +1,5 @@
 from django.db.models import Count
-from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni
+from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni, EstudanteTransfer
 from funcionario.models import Professor, ProfessorClasse
 
 
@@ -184,3 +184,39 @@ def get_teachers_by_posisaun_chart():
         'data': counts,
         'colors': _colors[: len(labels)],
     }
+
+
+def _transferensia_qs(year=None):
+    qs = EstudanteTransfer.objects.all()
+    if year:
+        qs = qs.filter(data_transfer__year=year)
+    return qs
+
+
+def get_transferensia_by_tipo_chart(year=None):
+    qs = _transferensia_qs(year)
+    tama = qs.filter(tipo='IN').count()
+    sai = qs.filter(tipo='OUT').count()
+    return {
+        'labels': ['Tama', 'Sai'],
+        'data': [tama, sai],
+        'colors': ['#36A2EB', '#FFCE56'],
+    }
+
+
+def get_transferensia_by_departamentu_chart(year=None):
+    qs = _transferensia_qs(year).filter(estudante_classe__isnull=False)
+    data = qs.values('estudante_classe__departamentu__departamento').annotate(
+        total=Count('id'),
+    ).order_by('-total')
+    labels = [d['estudante_classe__departamentu__departamento'] or 'N/A' for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}
+
+
+def get_transferensia_by_distrito_chart(year=None):
+    qs = _transferensia_qs(year)
+    data = qs.values('estudante__distrito__distrito').annotate(total=Count('id')).order_by('-total')
+    labels = [d['estudante__distrito__distrito'] or 'N/A' for d in data]
+    counts = [d['total'] for d in data]
+    return {'labels': labels, 'data': counts}

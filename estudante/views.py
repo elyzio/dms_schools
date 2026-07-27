@@ -169,8 +169,93 @@ def estudante_transfer_create_view(request, pk):
             messages.success(request, 'Transferénsia rejistadu ho susesu.')
             return redirect('estudante-detail', pk=pk)
     else:
-        form = EstudanteTransferForm()
+        initial = {
+            k: v for k, v in request.GET.items()
+            if k in ('tipo',) and v
+        }
+        form = EstudanteTransferForm(initial=initial)
     return render(request, 'estudante/estudanteTransfer/form.html', {'form': form, 'estudante': estudante})
+
+
+@not_teacher_required
+def estudante_transferensia_list_view(request):
+    qs = EstudanteTransfer.objects.select_related(
+        'estudante', 'estudante_classe__departamentu', 'estudante_classe__classe',
+    )
+
+    tipo = request.GET.get('tipo', '').strip()
+    if tipo in ('IN', 'OUT'):
+        qs = qs.filter(tipo=tipo)
+
+    departamentu = request.GET.get('departamentu', '').strip()
+    if departamentu:
+        qs = qs.filter(estudante_classe__departamentu_id=departamentu)
+
+    classe = request.GET.get('classe', '').strip()
+    if classe:
+        qs = qs.filter(estudante_classe__classe_id=classe)
+
+    transfers = qs.order_by('-data_transfer')
+
+    return render(request, 'estudante/estudanteTransfer/list.html', {
+        'transfers': transfers,
+        'tipo_filter': tipo,
+        'departamentu_filter': departamentu,
+        'classe_filter': classe,
+        'departamentu_list': Departamento.objects.all(),
+        'classe_list': Classe.objects.all(),
+        'has_filters': any([tipo, departamentu, classe]),
+    })
+
+
+@not_teacher_required
+def estudante_transferensia_picker_view(request):
+    """Pick a student to start a new transfer for — same filters as the main Estudante list."""
+    qs = Estudante.objects.filter(is_delete=False, is_active=True)
+    q = request.GET.get('q', '').strip()
+    if q:
+        qs = qs.filter(Q(nome__icontains=q) | Q(emis__icontains=q))
+
+    matrikula_lookup = {}
+    departamentu = request.GET.get('departamentu', '').strip()
+    if departamentu:
+        matrikula_lookup['estudanteclasse__departamentu_id'] = departamentu
+    classe = request.GET.get('classe', '').strip()
+    if classe:
+        matrikula_lookup['estudanteclasse__classe_id'] = classe
+    turma = request.GET.get('turma', '').strip()
+    if turma:
+        matrikula_lookup['estudanteclasse__turma_id'] = turma
+    if matrikula_lookup:
+        matrikula_lookup['estudanteclasse__ano__is_active'] = True
+        qs = qs.filter(**matrikula_lookup)
+
+    distrito = request.GET.get('distrito', '').strip()
+    if distrito:
+        qs = qs.filter(distrito_id=distrito)
+
+    current_year_prefetch = Prefetch(
+        'estudanteclasse_set',
+        queryset=EstudanteClasse.objects.filter(
+            ano__is_active=True
+        ).select_related('departamentu', 'classe', 'turma'),
+        to_attr='current_matricula',
+    )
+    qs = qs.prefetch_related(current_year_prefetch)
+
+    return render(request, 'estudante/estudanteTransfer/picker.html', {
+        'estudantes': list(qs.distinct()),
+        'q': q,
+        'departamentu_filter': departamentu,
+        'classe_filter': classe,
+        'turma_filter': turma,
+        'distrito_filter': distrito,
+        'departamentu_list': Departamento.objects.all(),
+        'classe_list': Classe.objects.all(),
+        'turma_list': Turma.objects.all(),
+        'distrito_list': Distrito.objects.all(),
+        'has_filters': any([q, departamentu, classe, turma, distrito]),
+    })
 
 
 # =============================================================================
@@ -213,88 +298,181 @@ def estudante_passa_list_view(request):
 # =============================================================================
 # REINSKRISAUN ESTUDANTE (Re-enrollment)
 # =============================================================================
-@not_teacher_required
-def estudante_reinskrisaun_list_table_view(request):
+
+def _reinskrisaun_anos():
+    """Return (active_ano, last_ano) — the previous academic year to re-enroll from."""
     active_ano = Ano.objects.filter(is_active=True).first()
-    
     last_ano = None
     if active_ano:
         last_ano = Ano.objects.filter(
             is_active=False, ano__lt=active_ano.ano,
         ).order_by('-ano').first()
+    return active_ano, last_ano
 
-    dept = {f"{de.departamento} {de.sigla}" for de in Departamento.objects.all()}
-    print(dept)
 
-    # est = []
-    # for dep in dept:
-    #     est_dep = EstudanteClasse.objects.filter(departamentu=dep, ano=last_ano).count()
-    #     est.append(est_dep)
-    # print(est)
-    candidates = []
-    if active_ano and last_ano:
-        classe_order = list(Classe.objects.order_by('classe'))
-        next_classe_map = {
-            classe_order[i].id: classe_order[i + 1]
-            for i in range(len(classe_order) - 1)
-        }
-        candidates = list(EstudanteClasse.objects.filter(
-            ano=last_ano, estudante__is_active=True, estudante__is_delete=False,
-        ).exclude(
-            estudante__estudanteclasse__ano=active_ano,
-        ).select_related('estudante', 'classe', 'turma', 'departamentu').order_by(
-            'classe__classe', 'turma__turma', 'estudante__nome'
-        ))
-        for ec in candidates:
-            if ec.is_passa:
-                # passed -> advance to next grade; None if already at the final grade (-> alumni)
-                ec.suggested_classe = next_classe_map.get(ec.classe_id)
-            else:
-                # not passed (False/None) -> repeat the same grade
-                ec.suggested_classe = ec.classe
-    # print(candidates)
-
-    return render(request, 'estudante/estudanteReinskrisaun/table.html', {
-        'title':'Reinkrisaun Table'
-    })
+def _next_classe_map():
+    """Map each Classe id -> the next Classe (None for the final grade)."""
+    classe_order = list(Classe.objects.order_by('classe'))
+    return {
+        classe_order[i].id: classe_order[i + 1]
+        for i in range(len(classe_order) - 1)
+    }
 
 
 @not_teacher_required
 def estudante_reinskrisaun_list_view(request):
-    active_ano = Ano.objects.filter(is_active=True).first()
-    last_ano = None
-    if active_ano:
-        last_ano = Ano.objects.filter(
-            is_active=False, ano__lt=active_ano.ano,
-        ).order_by('-ano').first()
+    """Classe x Departamentu matrix of re-enrollment progress (counts only)."""
+    active_ano, last_ano = _reinskrisaun_anos()
 
-    candidates = []
+    rows = []
+    departments = []
     if active_ano and last_ano:
-        classe_order = list(Classe.objects.order_by('classe'))
-        next_classe_map = {
-            classe_order[i].id: classe_order[i + 1]
-            for i in range(len(classe_order) - 1)
-        }
-        candidates = list(EstudanteClasse.objects.filter(
+        reenrolled_ids = set(
+            EstudanteClasse.objects.filter(ano=active_ano)
+            .values_list('estudante_id', flat=True)
+        )
+        last_year_ecs = EstudanteClasse.objects.filter(
             ano=last_ano, estudante__is_active=True, estudante__is_delete=False,
-        ).exclude(
-            estudante__estudanteclasse__ano=active_ano,
-        ).select_related('estudante', 'classe', 'turma', 'departamentu').order_by(
-            'classe__classe', 'turma__turma', 'estudante__nome'
-        ))
-        for ec in candidates:
+        ).only('estudante_id', 'classe_id', 'departamentu_id', 'is_passa')
+
+        # matrix[(classe_id, dep_id)] = {cream, green, blue, repete}
+        matrix = {}
+        present_classe_ids = set()
+        present_dep_ids = set()
+        for ec in last_year_ecs:
+            present_classe_ids.add(ec.classe_id)
+            present_dep_ids.add(ec.departamentu_id)
+            cell = matrix.setdefault(
+                (ec.classe_id, ec.departamentu_id),
+                {'cream': 0, 'green': 0, 'blue': 0, 'repete': 0},
+            )
             if ec.is_passa:
-                # passed -> advance to next grade; None if already at the final grade (-> alumni)
-                ec.suggested_classe = next_classe_map.get(ec.classe_id)
+                cell['cream'] += 1
+                if ec.estudante_id in reenrolled_ids:
+                    cell['blue'] += 1
+                else:
+                    cell['green'] += 1
             else:
-                # not passed (False/None) -> repeat the same grade
-                ec.suggested_classe = ec.classe
+                cell['repete'] += 1
+
+        departments = list(
+            Departamento.objects.filter(id__in=present_dep_ids).order_by('departamento')
+        )
+        classes = list(
+            Classe.objects.filter(id__in=present_classe_ids).order_by('classe')
+        )
+        for cl in classes:
+            cells = []
+            for dep in departments:
+                counts = matrix.get((cl.id, dep.id), {'cream': 0, 'green': 0, 'blue': 0, 'repete': 0})
+                cells.append({'departamentu': dep, **counts})
+            rows.append({'classe': cl, 'cells': cells})
+
+    dept_totals = [
+        {
+            k: sum(row['cells'][i][k] for row in rows)
+            for k in ('cream', 'green', 'blue', 'repete')
+        }
+        for i in range(len(departments))
+    ]
 
     return render(request, 'estudante/estudanteReinskrisaun/list.html', {
-        'candidates': candidates,
+        'rows': rows,
+        'departments': departments,
+        'dept_totals': dept_totals,
         'active_ano': active_ano,
         'last_ano': last_ano,
     })
+
+
+def _reinskrisaun_drill(request, classe_id, departamentu_id, kind, title):
+    """Shared drill-down list for one (classe, departamentu) cell of the matrix.
+
+    kind: 'total' (cream) | 'pending' (green) | 'done' (blue) | 'repete'.
+    """
+    active_ano, last_ano = _reinskrisaun_anos()
+    classe = get_object_or_404(Classe, pk=classe_id)
+    departamentu = get_object_or_404(Departamento, pk=departamentu_id)
+
+    enriched = []
+    turma_options = Turma.objects.none()
+    turma_filter = request.GET.get('turma', '').strip()
+
+    if active_ano and last_ano:
+        base = EstudanteClasse.objects.filter(
+            ano=last_ano, classe_id=classe_id, departamentu_id=departamentu_id,
+            estudante__is_active=True, estudante__is_delete=False,
+        ).select_related('estudante', 'classe', 'turma', 'departamentu')
+
+        student_ids = list(base.values_list('estudante_id', flat=True))
+        active_map = {
+            ec.estudante_id: ec
+            for ec in EstudanteClasse.objects.filter(
+                ano=active_ano, estudante_id__in=student_ids,
+            ).select_related('classe', 'turma', 'departamentu')
+        }
+        reenrolled_ids = set(active_map.keys())
+
+        if kind == 'total':
+            rows_qs = base.filter(is_passa=True)
+        elif kind == 'pending':
+            rows_qs = base.filter(is_passa=True).exclude(estudante_id__in=reenrolled_ids)
+        elif kind == 'done':
+            rows_qs = base.filter(is_passa=True, estudante_id__in=reenrolled_ids)
+        else:  # repete
+            rows_qs = base.filter(Q(is_passa=False) | Q(is_passa__isnull=True))
+
+        next_map = _next_classe_map()
+        for ec in rows_qs.order_by('turma__turma', 'estudante__nome'):
+            ec.novo_ec = active_map.get(ec.estudante_id)
+            ec.has_reenrolled = ec.novo_ec is not None
+            ec.suggested_classe = next_map.get(ec.classe_id) if ec.is_passa else ec.classe
+            enriched.append(ec)
+
+        # Turma dropdown source: current-year turma for 'done' (blue), else last-year turma.
+        if kind == 'done':
+            turma_ids = {ec.novo_ec.turma_id for ec in enriched if ec.novo_ec}
+        else:
+            turma_ids = {ec.turma_id for ec in enriched}
+        turma_options = Turma.objects.filter(id__in=turma_ids).order_by('turma')
+
+        if turma_filter:
+            if kind == 'done':
+                enriched = [ec for ec in enriched if ec.novo_ec and str(ec.novo_ec.turma_id) == turma_filter]
+            else:
+                enriched = [ec for ec in enriched if str(ec.turma_id) == turma_filter]
+
+    return render(request, 'estudante/estudanteReinskrisaun/drill_list.html', {
+        'title': title,
+        'kind': kind,
+        'classe': classe,
+        'departamentu': departamentu,
+        'active_ano': active_ano,
+        'last_ano': last_ano,
+        'rows': enriched,
+        'turma_options': turma_options,
+        'turma_filter': turma_filter,
+    })
+
+
+@not_teacher_required
+def estudante_reinskrisaun_total_view(request, classe_id, departamentu_id):
+    return _reinskrisaun_drill(request, classe_id, departamentu_id, 'total', 'Total Passa')
+
+
+@not_teacher_required
+def estudante_reinskrisaun_pendente_view(request, classe_id, departamentu_id):
+    return _reinskrisaun_drill(request, classe_id, departamentu_id, 'pending', 'Prepara Reinskrisaun')
+
+
+@not_teacher_required
+def estudante_reinskrisaun_ona_view(request, classe_id, departamentu_id):
+    return _reinskrisaun_drill(request, classe_id, departamentu_id, 'done', 'Ona Reinskrisaun')
+
+
+@not_teacher_required
+def estudante_reinskrisaun_repete_view(request, classe_id, departamentu_id):
+    return _reinskrisaun_drill(request, classe_id, departamentu_id, 'repete', 'Seidauk Passa (Repete)')
 
 
 # =============================================================================

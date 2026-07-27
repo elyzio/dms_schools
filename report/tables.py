@@ -157,4 +157,13 @@ def get_alumni_by_year_table():
             ],
         })
 
-    return {'departamentos': departamentos, 'rows': rows}
+    grand_total = sum(r['total'] for r in rows)
+    dept_totals = [
+        sum(r['deps'][i]['total'] for r in rows)
+        for i in range(len(departamentos))
+    ]
+
+    return {
+        'departamentos': departamentos, 'rows': rows,
+        'grand_total': grand_total, 'dept_totals': dept_totals,
+    }

@@ -14,6 +14,8 @@ from .views import (
     report_teacher_chart_view,
     report_teacher_grau_eskalaon_view,
     report_teacher_grau_eskalaon_detail_view,
+    report_transferensia_table_view,
+    report_transferensia_chart_view,
 )
 
 urlpatterns = [
@@ -38,4 +40,7 @@ urlpatterns = [
         report_teacher_grau_eskalaon_detail_view,
         name='report-teacher-grau-eskalaon-detail',
     ),
+
+    path('transferensia/tabela/', report_transferensia_table_view, name='report-transferensia-table'),
+    path('transferensia/grafiku/', report_transferensia_chart_view, name='report-transferensia-chart'),
 ]

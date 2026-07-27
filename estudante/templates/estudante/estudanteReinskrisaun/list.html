@@ -19,75 +19,93 @@
 {% if not last_ano or not active_ano %}
 <div class="alert alert-warning">Presiza tinan akademiku aktivu no tinan anterior atu hatudu lista reinskrisaun.</div>
 {% else %}
-<p class="text-muted small">
-    Estudante ne'ebé matrikula ona iha tinan <strong>{{ last_ano.ano }}</strong>
-    no seidauk reinskrisaun ba tinan <strong>{{ active_ano.ano }}</strong>.
+<p class="text-muted small mb-2">
+    Kompara progresu reinskrisaun husi tinan <strong>{{ last_ano.ano }}</strong> ba tinan <strong>{{ active_ano.ano }}</strong>.
+    Klika iha numeru atu haree lista estudante.
 </p>
 
-{% regroup candidates by classe as grade_list %}
-{% for grade in grade_list %}
-<div class="card table-card mb-3">
-    <div class="card-header bg-white fw-semibold">{{ grade.grouper }}</div>
-    <div class="card-body p-0">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Naran</th>
-                    <th>EMIS</th>
-                    <th>Turma {{ last_ano.ano }}</th>
-                    <th>Departamentu</th>
-                    <th>Estadu</th>
-                    <th class="text-end">Aksaun</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for ec in grade.list %}
-                <tr>
-                    <td class="fw-semibold">{{ ec.estudante.nome }}</td>
-                    <td><span class="font-monospace small">{{ ec.estudante.emis }}</span></td>
-                    <td>{{ ec.turma }}</td>
-                    <td>{{ ec.departamentu }}</td>
-                    <td>
-                        {% if ec.is_passa %}
-                        <span class="badge bg-success">Passa</span>
-                        {% elif ec.is_passa is False %}
-                        <span class="badge bg-warning text-dark">Repete</span>
-                        {% else %}
-                        <span class="badge bg-secondary">Pendente</span>
-                        {% endif %}
-                    </td>
-                    <td class="text-end">
-                        {% if request.user|is_admin %}
-                            {% if ec.suggested_classe %}
-                            <a href="{% url 'estudante-matricula' ec.estudante.pk %}?classe={{ ec.suggested_classe.id }}&departamentu={{ ec.departamentu_id }}&turma={{ ec.turma_id }}"
-                               class="btn btn-sm btn-primary">
-                                <i class="bi bi-arrow-repeat me-1"></i>Reinskrisaun ba {{ ec.suggested_classe }}
-                            </a>
-                            {% elif ec.is_passa %}
-                            <form method="post" action="{% url 'estudante-alumni-create' ec.estudante.pk %}" class="d-inline"
-                                  onsubmit="return confirm('Hatama {{ ec.estudante.nome }} ba Alumni?')">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-sm btn-secondary">
-                                    <i class="bi bi-mortarboard me-1"></i>Hatama ba Alumni
-                                </button>
-                            </form>
-                            {% else %}
-                            <span class="text-muted small">Seidauk passa — labele reinskrisaun</span>
-                            {% endif %}
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<!-- Legend -->
+<div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+    <span><i class="bi bi-check2-all text-warning me-1"></i>Total Passa</span>
+    <span><i class="bi bi-hourglass-split text-success me-1"></i>Prepara Reinskrisaun</span>
+    <span><i class="bi bi-check-circle text-info me-1"></i>Ona Reinskrisaun</span>
+    <span><i class="bi bi-arrow-repeat text-danger me-1"></i>Seidauk Passa (Repete)</span>
+</div>
+
+<div class="card table-card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 text-center">
+                <thead>
+                    <tr>
+                        <th rowspan="3" class="align-middle bg-secondary-subtle border border-dark">Klase</th>
+                        <th colspan="{% widthratio departments|length 1 4 %}" class="bg-secondary-subtle border border-dark">Departamentu</th>
+                    </tr>
+                    <tr>
+                        {% for dep in departments %}
+                        <th colspan="4" class="bg-light border border-dark">{{ dep.sigla|default:dep.departamento }}</th>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        {% for dep in departments %}
+                        <th class="bg-warning-subtle border border-dark" title="Total Passa"><i class="bi bi-check2-all"></i></th>
+                        <th class="bg-success-subtle border border-dark" title="Prepara Reinskrisaun"><i class="bi bi-hourglass-split"></i></th>
+                        <th class="bg-info-subtle border border-dark" title="Ona Reinskrisaun"><i class="bi bi-check-circle"></i></th>
+                        <th class="bg-danger-subtle border border-dark" title="Seidauk Passa (Repete)"><i class="bi bi-arrow-repeat"></i></th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <th class="bg-secondary-subtle border border-dark">{{ row.classe }}</th>
+                        {% for cell in row.cells %}
+                        <td class="bg-warning-subtle border border-dark">
+                            {% if cell.cream %}
+                            <a href="{% url 'estudante-reinskrisaun-total' row.classe.id cell.departamentu.id %}" class="fw-semibold text-decoration-none">{{ cell.cream }}</a>
+                            {% else %}<span class="text-muted">0</span>{% endif %}
+                        </td>
+                        <td class="bg-success-subtle border border-dark">
+                            {% if cell.green %}
+                            <a href="{% url 'estudante-reinskrisaun-pendente' row.classe.id cell.departamentu.id %}" class="fw-semibold text-decoration-none">{{ cell.green }}</a>
+                            {% else %}<span class="text-muted">0</span>{% endif %}
+                        </td>
+                        <td class="bg-info-subtle border border-dark">
+                            {% if cell.blue %}
+                            <a href="{% url 'estudante-reinskrisaun-ona' row.classe.id cell.departamentu.id %}" class="fw-semibold text-decoration-none">{{ cell.blue }}</a>
+                            {% else %}<span class="text-muted">0</span>{% endif %}
+                        </td>
+                        <td class="bg-danger-subtle border border-dark">
+                            {% if cell.repete %}
+                            <a href="{% url 'estudante-reinskrisaun-repete' row.classe.id cell.departamentu.id %}" class="fw-semibold text-decoration-none">{{ cell.repete }}</a>
+                            {% else %}<span class="text-muted">0</span>{% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="99" class="text-center text-muted py-4 border border-dark">
+                            Laiha estudante husi tinan {{ last_ano.ano }} atu reinskrisaun.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if rows %}
+                <tfoot>
+                    <tr class="table-secondary fw-semibold">
+                        <th class="bg-secondary-subtle border border-dark">Total</th>
+                        {% for dt in dept_totals %}
+                        <td class="bg-warning-subtle border border-dark">{{ dt.cream }}</td>
+                        <td class="bg-success-subtle border border-dark">{{ dt.green }}</td>
+                        <td class="bg-info-subtle border border-dark">{{ dt.blue }}</td>
+                        <td class="bg-danger-subtle border border-dark">{{ dt.repete }}</td>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
     </div>
 </div>
-{% empty %}
-<div class="card">
-    <div class="card-body text-center text-muted py-4">
-        Laiha estudante atu reinskrisaun — hotu-hotu ona reinskrisaun ka laiha rejistu tinan {{ last_ano.ano }}.
-    </div>
-</div>
-{% endfor %}
 {% endif %}
 {% endblock %}

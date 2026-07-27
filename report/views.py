@@ -3,7 +3,7 @@ from django.shortcuts import render, get_object_or_404
 from django.db.models import Prefetch, Count
 from main.mixins import not_teacher_required
 
-from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni
+from estudante.models import Estudante, EstudanteClasse, EstudanteAlumni, EstudanteTransfer
 from funcionario.models import Professor, ProfessorMateria
 from custom.models import Ano, Distrito, Classe, Turma, Departamento, Materia
 
@@ -22,6 +22,9 @@ from .charts import (
     get_teachers_by_distrito_chart,
     get_teachers_by_departamentu_chart,
     get_teachers_by_posisaun_chart,
+    get_transferensia_by_tipo_chart,
+    get_transferensia_by_departamentu_chart,
+    get_transferensia_by_distrito_chart,
 )
 from .tables import (
     get_students_by_district_table,
@@ -388,9 +391,17 @@ def report_teacher_grau_eskalaon_view(request):
         ]
         rows.append({'grau': grau_val, 'grau_label': grau_label, 'cells': cells})
 
+    eskalaon_totals = [
+        sum(row['cells'][i]['total'] for row in rows)
+        for i in range(len(Professor.ESKALAON_CHOICES))
+    ]
+    grand_total = sum(eskalaon_totals)
+
     context = {
         'rows': rows,
         'eskalaon_choices': Professor.ESKALAON_CHOICES,
+        'eskalaon_totals': eskalaon_totals,
+        'grand_total': grand_total,
     }
     return render(request, 'report/professor/professor_grau_eskalaon.html', context)
 
@@ -409,3 +420,65 @@ def report_teacher_grau_eskalaon_detail_view(request, grau, eskalaon):
         'eskalaon_label': dict(Professor.ESKALAON_CHOICES).get(eskalaon, eskalaon),
     }
     return render(request, 'report/professor/professor_grau_eskalaon_detail.html', context)
+
+
+# =============================================================================
+# TRANSFERENSIA — table + chart
+# =============================================================================
+
+def _transferensia_years():
+    return list(
+        EstudanteTransfer.objects.exclude(data_transfer__isnull=True)
+        .dates('data_transfer', 'year')
+    )
+
+
+@not_teacher_required
+def report_transferensia_table_view(request):
+    qs = EstudanteTransfer.objects.select_related(
+        'estudante', 'estudante__distrito', 'estudante_classe__departamentu', 'estudante_classe__classe',
+    )
+
+    year = request.GET.get('year', '').strip()
+    if year:
+        qs = qs.filter(data_transfer__year=year)
+
+    tipo = request.GET.get('tipo', '').strip()
+    if tipo in ('IN', 'OUT'):
+        qs = qs.filter(tipo=tipo)
+
+    departamentu = request.GET.get('departamentu', '').strip()
+    if departamentu:
+        qs = qs.filter(estudante_classe__departamentu_id=departamentu)
+
+    classe = request.GET.get('classe', '').strip()
+    if classe:
+        qs = qs.filter(estudante_classe__classe_id=classe)
+
+    context = {
+        'transfers': qs.order_by('-data_transfer'),
+        'years': [d.year for d in _transferensia_years()],
+        'year_filter': year,
+        'tipo_filter': tipo,
+        'departamentu_filter': departamentu,
+        'classe_filter': classe,
+        'departamentu_list': Departamento.objects.all(),
+        'classe_list': Classe.objects.all(),
+        'has_filters': any([year, tipo, departamentu, classe]),
+    }
+    return render(request, 'report/transferensia/transferensia_table.html', context)
+
+
+@not_teacher_required
+def report_transferensia_chart_view(request):
+    year = request.GET.get('year', '').strip()
+    year_int = int(year) if year else None
+
+    context = {
+        'years': [d.year for d in _transferensia_years()],
+        'year_filter': year,
+        'transferensia_by_tipo': json.dumps(get_transferensia_by_tipo_chart(year_int)),
+        'transferensia_by_departamentu': json.dumps(get_transferensia_by_departamentu_chart(year_int)),
+        'transferensia_by_distrito': json.dumps(get_transferensia_by_distrito_chart(year_int)),
+    }
+    return render(request, 'report/transferensia/transferensia_chart.html', context)

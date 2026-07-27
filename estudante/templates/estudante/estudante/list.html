@@ -14,12 +14,6 @@
         <a href="{% url 'estudante-passa-list' %}" class="btn btn-outline-success btn-sm">
             <i class="bi bi-check2-circle me-1"></i>Estudante Passa
         </a>
-        <a href="{% url 'estudante-reinskrisaun-list' %}" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-arrow-repeat me-1"></i>Reinskrisaun Estudante
-        </a>
-        <a href="{% url 'estudante-alumni-candidates' %}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-mortarboard me-1"></i>Alumni
-        </a>
         {% if request.user|is_admin %}
         <a href="{% url 'estudante-create' %}" class="btn btn-primary btn-sm">
             <i class="bi bi-plus-lg me-1"></i>Estudante Foun
