@@ -12,6 +12,8 @@ urlpatterns = [
     path('ano/criar/', views.AnoCreateView.as_view(), name='ano-create'),
     path('ano/<int:pk>/editar/', views.AnoUpdateView.as_view(), name='ano-update'),
     path('ano/<int:pk>/eliminar/', views.ano_delete_view, name='ano-delete'),
+    path('ano/<int:pk>/aktiva/', views.ano_activate_view, name='ano-activate'),
+    path('ano/<int:pk>/remata/', views.ano_end_view, name='ano-end'),
 
     # Departamento
     path('departamento/', views.DepartamentoListView.as_view(), name='departamento-list'),

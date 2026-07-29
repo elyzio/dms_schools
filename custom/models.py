@@ -64,19 +64,20 @@ class Aldeia(models.Model):
 class Ano(models.Model):
     ano = models.IntegerField(unique=True)
     is_active = models.BooleanField(default=False)
-    
+    is_end = models.BooleanField(default=False, help_text="Tinan ne'e remata ba rejistrasaun foun (matricula/transferénsia), maibe sei aktivu")
+
     def __str__(self):
         return f"{self.ano}"
-    
+
     class Meta:
         verbose_name = "Ano Akademiku"
         verbose_name_plural = "Ano Akademiku"
         ordering = ['-ano']
-    
+
     def save(self, *args, **kwargs):
         if self.is_active:
             # Ensure only one active year
-            Ano.objects.filter(is_active=True).update(is_active=False)
+            Ano.objects.filter(is_active=True).update(is_active=False, is_end=False)
         super().save(*args, **kwargs)
 
 class Departamento(models.Model):

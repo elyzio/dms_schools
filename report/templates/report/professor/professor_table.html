@@ -65,6 +65,15 @@
         </select>
     </div>
     <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Situasaun Empregu</label>
+        <select name="status_emprego" class="form-select form-select-sm">
+            <option value="">Ativu (default)</option>
+            {% for val, label in status_emprego_choices %}
+            <option value="{{ val }}" {% if status_emprego_filter == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
         <button class="btn btn-outline-secondary btn-sm" type="submit">
             <i class="bi bi-funnel me-1"></i>Filtra
         </button>
@@ -88,6 +97,7 @@
                     <th>Sexu</th>
                     <th>Posisaun</th>
                     <th>Distritu</th>
+                    <th>Situasaun Empregu</th>
                 </tr>
             </thead>
             <tbody>
@@ -103,6 +113,15 @@
                     <td>{{ prof.get_sexu_display }}</td>
                     <td>{{ prof.get_posisaun_prof_display|default:"—" }}</td>
                     <td>{{ prof.distrito.distrito|default:"—" }}</td>
+                    <td>
+                        {% if prof.status_emprego == 'AKTIVU' %}
+                        <span class="badge bg-success">{{ prof.get_status_emprego_display }}</span>
+                        {% elif prof.status_emprego == 'LISENSA' %}
+                        <span class="badge bg-warning text-dark">{{ prof.get_status_emprego_display }}</span>
+                        {% else %}
+                        <span class="badge bg-danger">{{ prof.get_status_emprego_display }}</span>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>

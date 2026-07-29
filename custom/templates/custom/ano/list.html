@@ -34,12 +34,32 @@
                     <td>
                         {% if a.is_active %}
                         <span class="badge bg-success">Ativu</span>
+                        {% if a.is_end %}
+                        <span class="badge bg-warning text-dark">Remata</span>
+                        {% endif %}
                         {% else %}
                         <span class="badge bg-secondary">Inativu</span>
                         {% endif %}
                     </td>
                     {% if request.user|is_admin %}
                     <td class="text-end">
+                        {% if not a.is_active %}
+                        <form method="post" action="{% url 'ano-activate' a.pk %}" class="d-inline"
+                              onsubmit="return confirm('Aktiva ano {{ a.ano }}? Ida-ne\'e sei hamoos automatikamente ano aktivu seluk nia estadu.')">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-success" title="Aktiva">
+                                <i class="bi bi-play-circle"></i>
+                            </button>
+                        </form>
+                        {% elif not a.is_end %}
+                        <form method="post" action="{% url 'ano-end' a.pk %}" class="d-inline"
+                              onsubmit="return confirm('Remata ano {{ a.ano }}? Matricula no transferénsia foun sei bloke to\'o tinan foun aktiva.')">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-warning" title="Remata">
+                                <i class="bi bi-flag"></i>
+                            </button>
+                        </form>
+                        {% endif %}
                         <a href="{% url 'ano-update' a.pk %}" class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-pencil"></i>
                         </a>

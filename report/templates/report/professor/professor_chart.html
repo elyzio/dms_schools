@@ -92,6 +92,19 @@
         </div>
     </div>
 </div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">
+                <i class="bi bi-person-badge me-1 text-success"></i>Funcionario husi Situasaun Empregu
+            </div>
+            <div class="card-body" style="min-height:260px;">
+                <canvas id="chartTeacherStatusEmprego" style="max-height:240px;"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -106,6 +119,7 @@
     const teacherDepartamentu = {{ teachers_by_departamentu|safe }};
     const teacherEstadu = {{ teachers_by_estadu|safe }};
     const teacherNivel = {{ teachers_by_nivel|safe }};
+    const teacherStatusEmprego = {{ teachers_by_status_emprego|safe }};
 
     function makeDoughnut(id, chartData) {
         new Chart(document.getElementById(id), {
@@ -158,6 +172,7 @@
     makeBar('chartTeacherDepartamentu', teacherDepartamentu, false);
     makeBar('chartTeacherEstadu', teacherEstadu, false);
     makeBar('chartTeacherNivel', teacherNivel, false);
+    makeBar('chartTeacherStatusEmprego', teacherStatusEmprego, false);
 })();
 </script>
 {% endblock %}

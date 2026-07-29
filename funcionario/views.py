@@ -1,17 +1,23 @@
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, FormView
 from django.views import View
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User, Group
 from django.contrib import messages
+from django.db import transaction
 from django.urls import reverse_lazy, reverse
 from django.db.models import Q
+from django.utils import timezone
 from main.mixins import AdminRequiredMixin, NotTeacherMixin, admin_required
-from .models import Professor, ProfessorUser, ProfessorClasse, ProfessorMateria
+from .models import Professor, ProfessorCarreira, ProfessorEstadu, ProfessorUser, ProfessorClasse, ProfessorMateria
 from .forms import (
-    ProfessorForm, ProfessorSelfUpdateForm, ProfessorUserForm,
+    ProfessorForm, ProfessorSelfUpdateForm, ProfessorCarreiraForm, ProfessorEstaduForm,
     ProfessorUserPasswordChangeForm, ProfessorMateriaForm, ProfessorClasseForm,
+)
+from .utils import (
+    build_professor_timeline, sync_professor_karera, sync_professor_situasaun,
+    build_professor_klasse_timeline, build_professor_materia_timeline,
 )
 
 
@@ -65,6 +71,191 @@ class ProfessorDetailView(LoginRequiredMixin, DetailView):
         return ctx
 
 
+class ProfessorHistoryView(LoginRequiredMixin, DetailView):
+    model = Professor
+    template_name = 'funcionario/professor/history.html'
+    context_object_name = 'professor'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.groups.filter(name='professor').exists():
+            try:
+                own_pk = request.user.professoruser.professor.pk
+            except Exception:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+            if int(kwargs.get('pk', 0)) != own_pk:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['timeline'] = build_professor_timeline(self.object)
+        return ctx
+
+
+class ProfessorKareraHistoryView(LoginRequiredMixin, DetailView):
+    model = Professor
+    template_name = 'funcionario/professor/karera_history.html'
+    context_object_name = 'professor'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.groups.filter(name='professor').exists():
+            try:
+                own_pk = request.user.professoruser.professor.pk
+            except Exception:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+            if int(kwargs.get('pk', 0)) != own_pk:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['karera_list'] = self.object.professorcarreira_set.all()
+        return ctx
+
+
+class ProfessorSituasaunHistoryView(LoginRequiredMixin, DetailView):
+    model = Professor
+    template_name = 'funcionario/professor/situasaun_history.html'
+    context_object_name = 'professor'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.groups.filter(name='professor').exists():
+            try:
+                own_pk = request.user.professoruser.professor.pk
+            except Exception:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+            if int(kwargs.get('pk', 0)) != own_pk:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['situasaun_list'] = self.object.professorestadu_set.all()
+        return ctx
+
+
+class ProfessorKlasseAtribuisaunHistoryView(LoginRequiredMixin, DetailView):
+    model = Professor
+    template_name = 'funcionario/professor/klasse_atribuisaun_history.html'
+    context_object_name = 'professor'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.groups.filter(name='professor').exists():
+            try:
+                own_pk = request.user.professoruser.professor.pk
+            except Exception:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+            if int(kwargs.get('pk', 0)) != own_pk:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['timeline'] = build_professor_klasse_timeline(self.object)
+        return ctx
+
+
+class ProfessorMateriaAtribuisaunHistoryView(LoginRequiredMixin, DetailView):
+    model = Professor
+    template_name = 'funcionario/professor/materia_atribuisaun_history.html'
+    context_object_name = 'professor'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.groups.filter(name='professor').exists():
+            try:
+                own_pk = request.user.professoruser.professor.pk
+            except Exception:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+            if int(kwargs.get('pk', 0)) != own_pk:
+                messages.error(request, 'Asesu la permiti.')
+                return redirect('dashboard')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['timeline'] = build_professor_materia_timeline(self.object)
+        return ctx
+
+
+@admin_required
+def professor_karera_create_view(request, pk):
+    professor = get_object_or_404(Professor, pk=pk)
+    if request.method == 'POST':
+        form = ProfessorCarreiraForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                karera = form.save(commit=False)
+                karera.professor = professor
+                karera.save()
+                sync_professor_karera(professor)
+            messages.success(request, f'Karera atualiza ba {professor.nome}.')
+            return redirect('professor-detail', pk=pk)
+    else:
+        form = ProfessorCarreiraForm(initial={'data_efetiva': timezone.now().date()})
+    return render(request, 'funcionario/professor/karera_form.html', {'form': form, 'professor': professor})
+
+
+@admin_required
+def professor_karera_update_view(request, pk, karera_pk):
+    professor = get_object_or_404(Professor, pk=pk)
+    karera = get_object_or_404(ProfessorCarreira, pk=karera_pk, professor=professor)
+    if request.method == 'POST':
+        form = ProfessorCarreiraForm(request.POST, instance=karera)
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+                sync_professor_karera(professor)
+            messages.success(request, f'Karera atualiza ba {professor.nome}.')
+            return redirect('professor-karera-history', pk=pk)
+    else:
+        form = ProfessorCarreiraForm(instance=karera)
+    return render(request, 'funcionario/professor/karera_form.html', {'form': form, 'professor': professor, 'karera': karera})
+
+
+@admin_required
+def professor_situasaun_create_view(request, pk):
+    professor = get_object_or_404(Professor, pk=pk)
+    if request.method == 'POST':
+        form = ProfessorEstaduForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                situasaun = form.save(commit=False)
+                situasaun.professor = professor
+                situasaun.save()
+                sync_professor_situasaun(professor)
+            messages.success(request, f'Situasaun empregu atualiza ba {professor.nome}.')
+            return redirect('professor-detail', pk=pk)
+    else:
+        form = ProfessorEstaduForm(initial={'data_efetiva': timezone.now().date()})
+    return render(request, 'funcionario/professor/situasaun_form.html', {'form': form, 'professor': professor})
+
+
+@admin_required
+def professor_situasaun_update_view(request, pk, estadu_pk):
+    professor = get_object_or_404(Professor, pk=pk)
+    situasaun = get_object_or_404(ProfessorEstadu, pk=estadu_pk, professor=professor)
+    if request.method == 'POST':
+        form = ProfessorEstaduForm(request.POST, instance=situasaun)
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+                sync_professor_situasaun(professor)
+            messages.success(request, f'Situasaun empregu atualiza ba {professor.nome}.')
+            return redirect('professor-situasaun-history', pk=pk)
+    else:
+        form = ProfessorEstaduForm(instance=situasaun)
+    return render(request, 'funcionario/professor/situasaun_form.html', {'form': form, 'professor': professor, 'situasaun': situasaun})
+
+
 class ProfessorMyProfileView(LoginRequiredMixin, View):
     """Redirect the logged-in professor to their own profile detail page."""
 
@@ -85,6 +276,13 @@ class ProfessorCreateView(AdminRequiredMixin, CreateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         professor = self.object
+
+        ProfessorEstadu.objects.create(
+            professor=professor, status_emprego='AKTIVU', estadu=professor.estadu,
+            data_efetiva=professor.data_contratacao or timezone.now().date(),
+            obs="Situasaun inisial",
+        )
+
         emis = (professor.emis_prof or '').strip().lower()
 
         if not emis:
@@ -160,37 +358,6 @@ class ProfessorSelfUpdateView(LoginRequiredMixin, UpdateView):
     def get_success_url(self):
         messages.success(self.request, 'Perfil atualiza ho susesu.')
         return reverse('professor-detail', kwargs={'pk': self.object.pk})
-
-
-class ProfessorUserCreateView(AdminRequiredMixin, FormView):
-    form_class = ProfessorUserForm
-    template_name = 'funcionario/professorUser/form.html'
-
-    def get_professor(self):
-        return get_object_or_404(Professor, pk=self.kwargs['pk'])
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['professor'] = self.get_professor()
-        return ctx
-
-    def form_valid(self, form):
-        professor = self.get_professor()
-        username = form.cleaned_data['username']
-        password = form.cleaned_data['password1']
-        role = form.cleaned_data['role']
-
-        user = User.objects.create_user(
-            username=username,
-            password=password,
-            first_name=professor.nome.split()[0] if professor.nome else '',
-        )
-        group, _ = Group.objects.get_or_create(name=role)
-        user.groups.add(group)
-
-        ProfessorUser.objects.create(professor=professor, user=user)
-        messages.success(self.request, f'Utilizador "{username}" kria ho susesu.')
-        return redirect('professor-detail', pk=professor.pk)
 
 
 class ProfessorUserPasswordChangeView(AdminRequiredMixin, FormView):

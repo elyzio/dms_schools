@@ -20,6 +20,9 @@
             <i class="bi bi-journal-check me-1"></i>Valor
         </a>
         {% endcomment %}
+        <a href="{% url 'estudante-history' estudante.pk %}" class="btn btn-sm btn-outline-secondary" title="Istória">
+            <i class="bi bi-clock-history"></i>
+        </a>
         {% if request.user|is_admin %}
         <a href="{% url 'estudante-update' estudante.pk %}" class="btn btn-sm btn-outline-secondary" title="Edita">
             <i class="bi bi-pencil"></i>
@@ -116,8 +119,8 @@
     </div>
 
     <!-- Naturalidade -->
-    <div class="col-12">
-        <div class="card shadow-sm mb-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm mb-3 h-100">
             <div class="card-header bg-white fw-semibold">Naturalidade</div>
             <div class="card-body">
                 <dl class="row mb-0">
@@ -138,8 +141,8 @@
     </div>
 
     <!-- Kontatu -->
-    <div class="col-12">
-        <div class="card shadow-sm mb-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm mb-3 h-100">
             <div class="card-header bg-white fw-semibold">Kontatu</div>
             <div class="card-body">
                 <dl class="row mb-0">
@@ -151,34 +154,40 @@
     </div>
 
     <!-- Current Matrikula -->
-    <div class="col-12">
-        <div class="card shadow-sm {% if current_matricula %}border-primary{% endif %}">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100 {% if current_matricula %}border-primary{% endif %}">
             <div class="card-header fw-semibold d-flex align-items-center justify-content-between
                         {% if current_matricula %}bg-primary text-white{% else %}bg-white{% endif %}">
                 <span><i class="bi bi-bookmark-star-fill me-2"></i>Matrikula Atual</span>
-                {% if not current_matricula and request.user|is_admin %}
-                <a href="{% url 'estudante-matricula' estudante.pk %}" class="btn btn-sm btn-primary">
-                    <i class="bi bi-plus-lg me-1"></i>Matrikula Foun
-                </a>
-                {% endif %}
+                <div class="d-flex gap-2">
+                    <a href="{% url 'estudante-matricula-history' estudante.pk %}"
+                       class="btn btn-sm {% if current_matricula %}btn-outline-light{% else %}btn-outline-secondary{% endif %}" title="Historial Matrikula">
+                        <i class="bi bi-journal-bookmark"></i>
+                    </a>
+                    {% if not current_matricula and request.user|is_admin %}
+                    <a href="{% url 'estudante-matricula' estudante.pk %}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-plus-lg me-1"></i>Matrikula Foun
+                    </a>
+                    {% endif %}
+                </div>
             </div>
             <div class="card-body">
                 {% if current_matricula %}
                 <dl class="row mb-0">
-                    <dt class="col-sm-3 text-muted">Ano Akademiku</dt>
-                    <dd class="col-sm-9 fw-semibold">{{ current_matricula.ano.ano }}</dd>
+                    <dt class="col-sm-5 text-muted">Ano Akademiku</dt>
+                    <dd class="col-sm-7 fw-semibold">{{ current_matricula.ano.ano }}</dd>
 
-                    <dt class="col-sm-3 text-muted">Departamentu</dt>
-                    <dd class="col-sm-9">{{ current_matricula.departamentu }}</dd>
+                    <dt class="col-sm-5 text-muted">Departamentu</dt>
+                    <dd class="col-sm-7">{{ current_matricula.departamentu }}</dd>
 
-                    <dt class="col-sm-3 text-muted">Klase</dt>
-                    <dd class="col-sm-9">{{ current_matricula.classe }}</dd>
+                    <dt class="col-sm-5 text-muted">Klase</dt>
+                    <dd class="col-sm-7">{{ current_matricula.classe }}</dd>
 
-                    <dt class="col-sm-3 text-muted">Turma</dt>
-                    <dd class="col-sm-9">{{ current_matricula.turma }}</dd>
+                    <dt class="col-sm-5 text-muted">Turma</dt>
+                    <dd class="col-sm-7">{{ current_matricula.turma }}</dd>
 
-                    <dt class="col-sm-3 text-muted">Data Matrikula</dt>
-                    <dd class="col-sm-9">{{ current_matricula.data_enrollment }}</dd>
+                    <dt class="col-sm-5 text-muted">Data Matrikula</dt>
+                    <dd class="col-sm-7">{{ current_matricula.data_enrollment }}</dd>
                 </dl>
                 {% else %}
                 <div class="text-center text-muted py-3">
@@ -190,65 +199,20 @@
         </div>
     </div>
 
-    <!-- Matrikula History -->
-    <div class="col-12">
-        <div class="card table-card">
-            <div class="card-header bg-white fw-semibold">
-                <i class="bi bi-journal-bookmark me-2"></i>Historial Matrikula
-            </div>
-            <div class="card-body p-0">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Ano</th>
-                            <th>Departamentu</th>
-                            <th>Klase</th>
-                            <th>Turma</th>
-                            <th>Rezultadu</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for ec in classes %}
-                        <tr>
-                            <td>{{ ec.ano.ano }}</td>
-                            <td>{{ ec.departamentu }}</td>
-                            <td>{{ ec.classe }}</td>
-                            <td>{{ ec.turma }}</td>
-                            <td>
-                                {% if ec.is_passa is None %}
-                                <span class="badge bg-secondary">—</span>
-                                {% elif ec.is_passa %}
-                                <span class="badge bg-success">Passa</span>
-                                {% else %}
-                                <span class="badge bg-danger">La Passa</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="5" class="text-center text-muted py-3">Seidauk iha historial matrikula.</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
     <!-- Alumni -->
     {% if estudante.is_alumni and alumni_record %}
-    <div class="col-12">
-        <div class="card shadow-sm mb-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm mb-3 h-100">
             <div class="card-header bg-white fw-semibold">
                 <i class="bi bi-mortarboard me-2"></i>Alumni
             </div>
             <div class="card-body">
                 <dl class="row mb-0">
-                    <dt class="col-sm-3 text-muted">Tinan Graduasaun</dt>
-                    <dd class="col-sm-9">{{ alumni_record.ano.ano }}</dd>
+                    <dt class="col-sm-5 text-muted">Tinan Graduasaun</dt>
+                    <dd class="col-sm-7">{{ alumni_record.ano.ano }}</dd>
 
-                    <dt class="col-sm-3 text-muted">Departamentu</dt>
-                    <dd class="col-sm-9">{{ alumni_record.estudante_classe.departamentu|default:"—" }}</dd>
+                    <dt class="col-sm-5 text-muted">Departamentu</dt>
+                    <dd class="col-sm-7">{{ alumni_record.estudante_classe.departamentu|default:"—" }}</dd>
                 </dl>
             </div>
         </div>
@@ -257,8 +221,8 @@
 
     <!-- Transfer History -->
     {% if transfers %}
-    <div class="col-12">
-        <div class="card table-card">
+    <div class="col-md-6">
+        <div class="card table-card h-100">
             <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between">
                 <span><i class="bi bi-arrow-left-right me-2"></i>Historial Transferénsia</span>
                 {% if request.user|is_admin %}
@@ -268,42 +232,39 @@
                 {% endif %}
             </div>
             <div class="card-body p-0">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Tipu</th>
-                            <th>Husi Eskola</th>
-                            <th>Ba Eskola</th>
-                            <th>Data Transfer</th>
-                            <th>Data Aseita</th>
-                            <th>Klase/Departamentu</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for tr in transfers %}
-                        <tr>
-                            <td>
-                                {% if tr.tipo == 'IN' %}
-                                <span class="badge bg-info text-dark">{{ tr.get_tipo_display }}</span>
-                                {% else %}
-                                <span class="badge bg-warning text-dark">{{ tr.get_tipo_display }}</span>
-                                {% endif %}
-                            </td>
-                            <td>{{ tr.from_eskola }}</td>
-                            <td>{{ tr.ba_eskola }}</td>
-                            <td>{{ tr.data_transfer }}</td>
-                            <td>{{ tr.data_aseita|default:"—" }}</td>
-                            <td>
+                <ul class="list-group list-group-flush">
+                    {% for tr in transfers %}
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            {% if tr.tipo == 'IN' %}
+                            <span class="badge bg-info text-dark">{{ tr.get_tipo_display }}</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">{{ tr.get_tipo_display }}</span>
+                            {% endif %}
+                            <small class="text-muted">{{ tr.data_transfer }}</small>
+                        </div>
+                        <dl class="row mb-0 small">
+                            <dt class="col-sm-5 text-muted">Husi Eskola</dt>
+                            <dd class="col-sm-7">{{ tr.from_eskola }}</dd>
+
+                            <dt class="col-sm-5 text-muted">Ba Eskola</dt>
+                            <dd class="col-sm-7">{{ tr.ba_eskola }}</dd>
+
+                            <dt class="col-sm-5 text-muted">Data Aseita</dt>
+                            <dd class="col-sm-7">{{ tr.data_aseita|default:"—" }}</dd>
+
+                            <dt class="col-sm-5 text-muted">Klase/Departamentu</dt>
+                            <dd class="col-sm-7">
                                 {% if tr.estudante_classe %}
                                 {{ tr.estudante_classe.classe }} — {{ tr.estudante_classe.departamentu }}
                                 {% else %}
                                 <span class="text-muted">—</span>
                                 {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                            </dd>
+                        </dl>
+                    </li>
+                    {% endfor %}
+                </ul>
             </div>
         </div>
     </div>

@@ -39,7 +39,7 @@
                     <th>N.º Funcionario</th>
                     <th>Posisaun</th>
                     <th>Estadu</th>
-                    <th>Ativo</th>
+                    <th>Situasaun Empregu</th>
                     <th class="text-end">Aksaun</th>
                 </tr>
             </thead>
@@ -67,10 +67,12 @@
                         <span class="badge bg-secondary">{{ prof.get_estadu_display }}</span>
                     </td>
                     <td>
-                        {% if prof.is_active %}
-                        <span class="badge bg-success">Sim</span>
+                        {% if prof.status_emprego == 'AKTIVU' %}
+                        <span class="badge bg-success">{{ prof.get_status_emprego_display }}</span>
+                        {% elif prof.status_emprego == 'LISENSA' %}
+                        <span class="badge bg-warning text-dark">{{ prof.get_status_emprego_display }}</span>
                         {% else %}
-                        <span class="badge bg-danger">Lae</span>
+                        <span class="badge bg-danger">{{ prof.get_status_emprego_display }}</span>
                         {% endif %}
                     </td>
                     <td class="text-end">

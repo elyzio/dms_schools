@@ -43,3 +43,27 @@ def ano_delete_view(request, pk):
         messages.warning(request, f'Ano {ano} hamoos ona.')
         ano.delete()
     return redirect('ano-list')
+
+
+@admin_required
+def ano_activate_view(request, pk):
+    ano = get_object_or_404(Ano, pk=pk)
+    if request.method == 'POST':
+        ano.is_active = True
+        ano.is_end = False
+        ano.save()
+        messages.success(request, f'Ano {ano} aktiva ona.')
+    return redirect('ano-list')
+
+
+@admin_required
+def ano_end_view(request, pk):
+    ano = get_object_or_404(Ano, pk=pk)
+    if request.method == 'POST':
+        if ano.is_active and not ano.is_end:
+            ano.is_end = True
+            ano.save()
+            messages.success(request, f'Ano {ano} remata ona.')
+        else:
+            messages.error(request, f"Labele remata ano {ano} — tinan ne'e la aktivu ka remata ona.")
+    return redirect('ano-list')

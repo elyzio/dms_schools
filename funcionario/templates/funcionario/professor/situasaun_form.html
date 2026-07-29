@@ -1,0 +1,25 @@
+{% extends 'main/base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}{% if situasaun %}Edita Situasaun{% else %}Situasaun Empregu Foun{% endif %} — {{ professor.nome }} — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'professor-list' %}">Funcionario</a></li>
+<li class="breadcrumb-item"><a href="{% url 'professor-detail' professor.pk %}">{{ professor.nome }}</a></li>
+<li class="breadcrumb-item"><a href="{% url 'professor-situasaun-history' professor.pk %}">Situasaun Empregu</a></li>
+<li class="breadcrumb-item active">{% if situasaun %}Fix{% else %}Foun{% endif %}</li>
+{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm" style="max-width: 700px;">
+    <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-person-badge me-2"></i>{% if situasaun %}Edita Situasaun{% else %}Situasaun Empregu Foun{% endif %} — {{ professor.nome }}
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            {% crispy form %}
+        </form>
+    </div>
+</div>
+{% endblock %}

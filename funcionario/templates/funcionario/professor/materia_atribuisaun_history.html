@@ -1,0 +1,100 @@
+{% extends 'main/base.html' %}
+{% load static role_tags %}
+
+{% block title %}Historial Atribuisaun Materia — {{ professor.nome }} — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+{% if not request.user|is_teacher %}
+<li class="breadcrumb-item"><a href="{% url 'professor-list' %}">Funcionario</a></li>
+{% endif %}
+<li class="breadcrumb-item"><a href="{% url 'professor-detail' professor.pk %}">{{ professor.nome }}</a></li>
+<li class="breadcrumb-item active">Historial Atribuisaun Materia</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0"><i class="bi bi-journal-text me-2"></i>Historial Atribuisaun Materia — {{ professor.nome }}</h5>
+    <a href="{% url 'professor-detail' professor.pk %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Fila ba Funcionario
+    </a>
+</div>
+
+<div class="card table-card">
+    <div class="card-body">
+        <table id="materiaHistoryTable" class="table table-hover table-bordered align-middle mb-0 w-100">
+            <thead class="table-light">
+                <tr>
+                    <th>Data</th>
+                    <th>Naran Rejistu</th>
+                    <th>Aksaun</th>
+                    <th>Utilizador</th>
+                    <th>Detallu</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in timeline %}
+                <tr>
+                    <td class="text-nowrap">{{ entry.date|date:"d/m/Y H:i" }}</td>
+                    <td>{{ entry.label }}</td>
+                    <td>
+                        {% if entry.history_type == '+' %}
+                        <span class="badge bg-success">{{ entry.action }}</span>
+                        {% elif entry.history_type == '-' %}
+                        <span class="badge bg-danger">{{ entry.action }}</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark">{{ entry.action }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ entry.user|default:"Sistema" }}</td>
+                    <td class="small text-muted">{{ entry.detail|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/datatables/css/dataTables.bootstrap5.min.css' %}">
+<link rel="stylesheet" href="{% static 'assets/datatables/css/buttons.bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/jquery/js/jquery-3.7.1.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/jszip/js/jszip.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/pdfmake.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/vfs_fonts.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.html5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.print.min.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    new DataTable('#materiaHistoryTable', {
+        order: [[0, 'desc']],
+        language: {
+            search: 'Buka:',
+            lengthMenu: 'Hatudu _MENU_ rejistu',
+            info: 'Hatudu _START_ to _END_ husi _TOTAL_ rejistu',
+            infoEmpty: 'Laiha rejistu',
+            infoFiltered: '(filtradu husi _MAX_ rejistu totál)',
+            paginate: { previous: 'Anterior', next: 'Tuir Mai' },
+            emptyTable: 'Seidauk iha istória rejistu.',
+        },
+        layout: {
+            topStart: {
+                buttons: [
+                    { extend: 'copy',  text: '<i class="bi bi-clipboard"></i> Copy',  className: 'btn btn-sm' },
+                    { extend: 'excel', text: '<i class="bi bi-file-earmark-excel"></i> Excel', className: 'btn btn-sm' },
+                    { extend: 'pdf',   text: '<i class="bi bi-file-earmark-pdf"></i> PDF',   className: 'btn btn-sm' },
+                    { extend: 'print', text: '<i class="bi bi-printer"></i> Print',           className: 'btn btn-sm' },
+                ],
+            },
+        },
+    });
+});
+</script>
+{% endblock %}

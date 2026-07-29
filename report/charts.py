@@ -63,6 +63,23 @@ def get_teachers_by_estadu():
     }
 
 
+def get_teachers_by_status_emprego_chart():
+    _labels = dict(Professor.STATUS_EMPREGO_CHOICES)
+    _colors = {'AKTIVU': '#4CAF50', 'DEMISAUN': '#F44336', 'LISENSA': '#FFC107', 'REFORMA': '#9C27B0'}
+    # not filtered by is_active — that flag is derived from status_emprego, so filtering on it
+    # would collapse this chart down to a single "Aktivu" bar.
+    qs = Professor.objects.filter(is_delete=False)
+    data = qs.values('status_emprego').annotate(total=Count('id')).order_by('status_emprego')
+    labels = [_labels.get(d['status_emprego'], d['status_emprego']) for d in data]
+    counts = [d['total'] for d in data]
+    colors = [_colors.get(d['status_emprego'], '#C9CBCF') for d in data]
+    return {
+        'labels': labels,
+        'data': counts,
+        'colors': colors,
+    }
+
+
 def get_teachers_by_nivel():
     _labels = {
         'D1': 'D1', 'D2': 'D2', 'D3': 'D3',

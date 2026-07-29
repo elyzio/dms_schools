@@ -1,0 +1,116 @@
+{% extends 'main/base.html' %}
+{% load static role_tags %}
+
+{% block title %}Karera — {{ professor.nome }} — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+{% if not request.user|is_teacher %}
+<li class="breadcrumb-item"><a href="{% url 'professor-list' %}">Funcionario</a></li>
+{% endif %}
+<li class="breadcrumb-item"><a href="{% url 'professor-detail' professor.pk %}">{{ professor.nome }}</a></li>
+<li class="breadcrumb-item active">Karera</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0"><i class="bi bi-mortarboard me-2"></i>Karera — {{ professor.nome }}</h5>
+    <div class="d-flex gap-2">
+        {% if request.user|is_admin %}
+        <a href="{% url 'professor-karera-create' professor.pk %}" class="btn btn-primary btn-sm" title="Karera Foun">
+            <i class="bi bi-plus-lg"></i>
+        </a>
+        {% endif %}
+        <a href="{% url 'professor-detail' professor.pk %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Fila ba Funcionario
+        </a>
+    </div>
+</div>
+
+<div class="card table-card">
+    <div class="card-body">
+        <table id="kareraTable" class="table table-hover table-bordered align-middle mb-0 w-100">
+            <thead class="table-light">
+                <tr>
+                    <th>Data Efetiva</th>
+                    <th>Grau</th>
+                    <th>Eskalaon</th>
+                    <th>Pozisaun</th>
+                    <th>Payroll</th>
+                    <th>Observasaun</th>
+                    <th>Data Rejistu</th>
+                    {% if request.user|is_admin %}<th class="text-end">Aksaun</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for k in karera_list %}
+                <tr>
+                    <td>{{ k.data_efetiva }}</td>
+                    <td>{{ k.get_grau_display|default:"—" }}</td>
+                    <td>{{ k.get_eskalaon_display|default:"—" }}</td>
+                    <td>{{ k.get_posisaun_prof_display|default:"—" }}</td>
+                    <td>{% if k.payroll %}${{ k.payroll }}{% else %}—{% endif %}</td>
+                    <td class="small text-muted">{{ k.obs|default:"—" }}</td>
+                    <td class="text-nowrap">{{ k.created_at|date:"d/m/Y H:i" }}</td>
+                    {% if request.user|is_admin %}
+                    <td class="text-end">
+                        <a href="{% url 'professor-karera-update' professor.pk k.pk %}" class="btn btn-sm btn-outline-secondary" title="Fix">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/datatables/css/dataTables.bootstrap5.min.css' %}">
+<link rel="stylesheet" href="{% static 'assets/datatables/css/buttons.bootstrap5.min.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/jquery/js/jquery-3.7.1.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.bootstrap5.min.js' %}"></script>
+<script src="{% static 'assets/jszip/js/jszip.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/pdfmake.min.js' %}"></script>
+<script src="{% static 'assets/pdfmake/js/vfs_fonts.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.html5.min.js' %}"></script>
+<script src="{% static 'assets/datatables/js/buttons.print.min.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    new DataTable('#kareraTable', {
+        order: [[0, 'desc']],
+        {% if request.user|is_admin %}
+        columnDefs: [
+            { targets: -1, orderable: false, searchable: false },
+        ],
+        {% endif %}
+        language: {
+            search: 'Buka:',
+            lengthMenu: 'Hatudu _MENU_ rejistu',
+            info: 'Hatudu _START_ to _END_ husi _TOTAL_ rejistu',
+            infoEmpty: 'Laiha rejistu',
+            infoFiltered: '(filtradu husi _MAX_ rejistu totál)',
+            paginate: { previous: 'Anterior', next: 'Tuir Mai' },
+            emptyTable: 'Seidauk iha karera rejistadu.',
+        },
+        layout: {
+            topStart: {
+                buttons: [
+                    { extend: 'copy',  text: '<i class="bi bi-clipboard"></i> Copy',  className: 'btn btn-sm' },
+                    { extend: 'excel', text: '<i class="bi bi-file-earmark-excel"></i> Excel', className: 'btn btn-sm' },
+                    { extend: 'pdf',   text: '<i class="bi bi-file-earmark-pdf"></i> PDF',   className: 'btn btn-sm' },
+                    { extend: 'print', text: '<i class="bi bi-printer"></i> Print',           className: 'btn btn-sm' },
+                ],
+            },
+        },
+    });
+});
+</script>
+{% endblock %}

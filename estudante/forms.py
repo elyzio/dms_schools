@@ -26,7 +26,7 @@ class EstudanteForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.layout = Layout(
             Fieldset(
-                'Informasaun Pessoal',
+                'Identidade Pessoal',
                 Row(
                     Column('nome', css_class='col-md-6'),
                     Column('sexu', css_class='col-md-3'),
@@ -34,18 +34,22 @@ class EstudanteForm(forms.ModelForm):
                 ),
                 Row(
                     Column('fatin_moris', css_class='col-md-6'),
+                    Column('hela_fatin', css_class='col-md-6'),
+                ),
+                Row(
                     Column('nacionalidade', css_class='col-md-6'),
                 ),
             ),
             Fieldset(
-                'Rejistu EMIS',
+                'Informasaun',
                 Row(
-                    Column('numero_estudante', css_class='col-md-6'),
-                    Column('emis', css_class='col-md-6'),
+                    Column('numero_estudante', css_class='col-md-4'),
+                    Column('emis', css_class='col-md-4'),
+                    Column('data_matricula', css_class='col-md-4'),
                 ),
             ),
             Fieldset(
-                'Enderesu',
+                'Naturalidade',
                 Row(
                     Column('distrito', css_class='col-md-6'),
                     Column('subdistrito', css_class='col-md-6'),
@@ -54,17 +58,18 @@ class EstudanteForm(forms.ModelForm):
                     Column('suco', css_class='col-md-6'),
                     Column('aldeia', css_class='col-md-6'),
                 ),
+            ),
+            Fieldset(
+                'Kontatu',
                 Row(
-                    Column('kontatu', css_class='col-md-4'),
-                    Column('hela_fatin', css_class='col-md-8'),
+                    Column('kontatu', css_class='col-md-6'),
                 ),
             ),
             Fieldset(
-                'Estadu',
+                'Situasaun Atual',
                 Row(
                     Column('is_active', css_class='col-md-4'),
                     Column('is_transfer', css_class='col-md-4'),
-                    Column('data_matricula', css_class='col-md-4'),
                 ),
             ),
             Fieldset(
@@ -90,12 +95,10 @@ class EstudanteClasseForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        try:
-            active_year = Ano.objects.get(is_active=True)
+        active_year = Ano.objects.filter(is_active=True).first()
+        if active_year:
             self.fields['ano'].initial = active_year
             self.fields['ano'].disabled = True
-        except Ano.DoesNotExist:
-            pass
         self.helper = FormHelper()
         self.helper.layout = Layout(
             Row(

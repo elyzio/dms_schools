@@ -1,8 +1,10 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 from django.core.validators import FileExtensionValidator
+from simple_history.models import HistoricalRecords
 from custom.models import Distrito, Subdistrito, Suco, Aldeia, Ano, Departamento, Classe, Turma
 from .utils import img_est, doc_est
 from main.utils import optimize_profile_image
@@ -46,9 +48,28 @@ class Estudante(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_delete = models.BooleanField(default=False)
+    history = HistoricalRecords()
 
     def __str__(self):
         return f"{self.nome} ({self.emis})"
+
+    def clean(self):
+        super().clean()
+        exclusive_flags = [self.is_active, self.is_alumni, self.is_delete]
+        if sum(bool(f) for f in exclusive_flags) > 1:
+            raise ValidationError(
+                "Estudante labele hetan 'Ativu', 'Alumni', no 'Hamoos' iha tempu hanesan — "
+                "hili estadu ida de'it."
+            )
+
+    def get_status_label(self):
+        if self.is_delete:
+            return 'Hamoos'
+        if self.is_alumni:
+            return 'Alumni'
+        if not self.is_active:
+            return 'Transferidu' if self.is_transfer else 'Inativu'
+        return 'Ativu'
 
     def save(self, *args, **kwargs):
         if self.imagem and not self.imagem._committed:
@@ -84,7 +105,8 @@ class EstudanteClasse(models.Model):
     starting_period = models.IntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(3)], help_text="Período ne'ebé estudante hahu inskrisaun (1=P1, 2=P2, 3=P3)", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+    history = HistoricalRecords()
+
     def __str__(self):
         return f"{self.estudante.nome} - {self.classe.classe}{self.turma.turma} ({self.ano.ano})"
 
@@ -110,7 +132,8 @@ class EstudanteTransfer(models.Model):
     data_aseita = models.DateField(null=True, blank=True, help_text="Data simu iha eskola foun")
     obs = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    
+    history = HistoricalRecords()
+
     def __str__(self):
         return f"{self.estudante.nome} - Tranfere husi {self.from_eskola} ba {self.ba_eskola}"
     
@@ -129,7 +152,8 @@ class EstudanteAlumni(models.Model):
     ano = models.ForeignKey(Ano, on_delete=models.CASCADE, help_text="Tinan graduasaun")
     obs = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    
+    history = HistoricalRecords()
+
     def __str__(self):
         return f"{self.estudante.nome} - Alumni {self.ano.ano}"
     

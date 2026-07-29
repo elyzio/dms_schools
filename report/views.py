@@ -22,6 +22,7 @@ from .charts import (
     get_teachers_by_distrito_chart,
     get_teachers_by_departamentu_chart,
     get_teachers_by_posisaun_chart,
+    get_teachers_by_status_emprego_chart,
     get_transferensia_by_tipo_chart,
     get_transferensia_by_departamentu_chart,
     get_transferensia_by_distrito_chart,
@@ -325,12 +326,20 @@ def report_alumni_chart_view(request):
 
 @not_teacher_required
 def report_teacher_table_view(request):
-    qs = Professor.objects.filter(is_active=True, is_delete=False).select_related('distrito')
+    qs = Professor.objects.filter(is_delete=False).select_related('distrito')
 
     distrito = request.GET.get('distrito', '').strip()
     posisaun = request.GET.get('posisaun', '').strip()
     klase = request.GET.get('klase', '').strip()
     materia = request.GET.get('materia', '').strip()
+    status_emprego = request.GET.get('status_emprego', '').strip()
+
+    if status_emprego:
+        # an explicit status choice (including Lisensa/Demisaun/Reforma) replaces the
+        # "active only" default, since is_active is itself derived from status_emprego.
+        qs = qs.filter(status_emprego=status_emprego)
+    else:
+        qs = qs.filter(is_active=True)
 
     if distrito:
         qs = qs.filter(distrito_id=distrito)
@@ -352,11 +361,13 @@ def report_teacher_table_view(request):
         'posisaun_choices': Professor.POSISAUN,
         'classe_list': Classe.objects.all(),
         'materia_list': Materia.objects.order_by('materia'),
+        'status_emprego_choices': Professor.STATUS_EMPREGO_CHOICES,
         'distrito_filter': distrito,
         'posisaun_filter': posisaun,
         'klase_filter': klase,
         'materia_filter': materia,
-        'has_filters': any([distrito, posisaun, klase, materia]),
+        'status_emprego_filter': status_emprego,
+        'has_filters': any([distrito, posisaun, klase, materia, status_emprego]),
     }
     return render(request, 'report/professor/professor_table.html', context)
 
@@ -368,6 +379,7 @@ def report_teacher_chart_view(request):
         'teachers_by_distrito': json.dumps(get_teachers_by_distrito_chart()),
         'teachers_by_posisaun': json.dumps(get_teachers_by_posisaun_chart()),
         'teachers_by_estadu': json.dumps(get_teachers_by_estadu()),
+        'teachers_by_status_emprego': json.dumps(get_teachers_by_status_emprego_chart()),
         'teachers_by_nivel': json.dumps(get_teachers_by_nivel()),
         'teachers_by_departamentu': json.dumps(get_teachers_by_departamentu_chart()),
     }

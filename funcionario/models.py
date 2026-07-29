@@ -3,6 +3,7 @@ from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 from django.core.validators import FileExtensionValidator
+from simple_history.models import HistoricalRecords
 from custom.models import Ano, Departamento, Classe, Turma, Materia, Distrito, Subdistrito, Suco, Aldeia
 from .utils import *
 from main.utils import optimize_profile_image
@@ -58,6 +59,13 @@ class Professor(models.Model):
 
     ESKALAON_CHOICES = [(str(n), str(n)) for n in range(1, 11)]
 
+    STATUS_EMPREGO_CHOICES = [
+        ('AKTIVU', 'Aktivu'),
+        ('DEMISAUN', 'Demisaun'),
+        ('LISENSA', 'Lisensa'),
+        ('REFORMA', 'Reforma'),
+    ]
+
     nome = models.CharField(max_length=255)
     sexu = models.CharField(max_length=1, choices=SEXU_CHOICES)
     eleitoral_prof = models.CharField(max_length=50)
@@ -83,6 +91,7 @@ class Professor(models.Model):
     payroll = models.CharField(max_length=20, null=True, blank=True, help_text="Salário (numeru de'it, sein '$')")
     data_contratacao = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    status_emprego = models.CharField(max_length=10, choices=STATUS_EMPREGO_CHOICES, default='AKTIVU', help_text="Situasaun empregu (Aktivu/Demisaun/Lisensa/Reforma)")
     estadu_civil = models.CharField(max_length=20, choices=CIVIL_STATUS_CHOICES, blank=True)
     email = models.EmailField(null=True, blank=True)
     imagem = models.ImageField(
@@ -92,6 +101,7 @@ class Professor(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_delete = models.BooleanField(default=False)
+    history = HistoricalRecords(excluded_fields=['grau', 'eskalaon', 'status_emprego', 'posisaun_prof', 'payroll', 'estadu'])
 
     def __str__(self):
         return f"{self.nome} ({self.numero_funcionario})"
@@ -99,12 +109,50 @@ class Professor(models.Model):
     def save(self, *args, **kwargs):
         if self.imagem and not self.imagem._committed:
             self.imagem = optimize_profile_image(self.imagem)
+        if not self.is_delete:
+            self.is_active = (self.status_emprego == 'AKTIVU')
         super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = "Funcionario"
         verbose_name_plural = "Funcionario"
         ordering = ['nome']
+
+class ProfessorCarreira(models.Model):
+    professor = models.ForeignKey(Professor, on_delete=models.CASCADE)
+    grau = models.CharField(max_length=1, choices=Professor.GRAU_CHOICES, null=True, blank=True)
+    eskalaon = models.CharField(max_length=2, choices=Professor.ESKALAON_CHOICES, null=True, blank=True)
+    posisaun_prof = models.CharField(max_length=40, choices=Professor.POSISAUN, null=True, blank=True)
+    payroll = models.CharField(max_length=20, null=True, blank=True, help_text="Salário (numeru de'it, sein '$')")
+    data_efetiva = models.DateField(help_text="Data ne'ebé mudansa ne'e hahu valid")
+    obs = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.professor.nome} - Grau {self.grau or '—'}/{self.eskalaon or '—'} ({self.data_efetiva})"
+
+    class Meta:
+        verbose_name = "Karera"
+        verbose_name_plural = "Karera"
+        ordering = ['-data_efetiva']
+
+
+class ProfessorEstadu(models.Model):
+    professor = models.ForeignKey(Professor, on_delete=models.CASCADE)
+    status_emprego = models.CharField(max_length=10, choices=Professor.STATUS_EMPREGO_CHOICES)
+    estadu = models.CharField(max_length=20, choices=Professor.STATUS_CHOICES)
+    data_efetiva = models.DateField(help_text="Data ne'ebé mudansa ne'e hahu valid")
+    obs = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.professor.nome} - {self.get_status_emprego_display()} ({self.data_efetiva})"
+
+    class Meta:
+        verbose_name = "Situasaun Empregu"
+        verbose_name_plural = "Situasaun Empregu"
+        ordering = ['-data_efetiva']
+
 
 class ProfessorUser(models.Model):
     professor = models.OneToOneField(Professor, on_delete=models.CASCADE)
@@ -123,6 +171,7 @@ class ProfessorClasse(models.Model):
     is_class_teacher = models.BooleanField(default=False, help_text="Profesor ida-ne'e maka profesor prinsipal klase nian?")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
 
     def __str__(self):
         return f"{self.professor.nome} - {self.classe.classe} ({self.ano.ano})"
@@ -137,6 +186,7 @@ class ProfessorMateria(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
 
     def __str__(self):
         return f"{self.professor.nome} - {self.materia.materia} ({self.classe.classe})"

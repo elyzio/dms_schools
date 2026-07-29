@@ -1,5 +1,6 @@
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Q, Prefetch
 from django.utils import timezone
 from custom.models import Departamento, Classe, Turma, Distrito, Ano
@@ -7,6 +8,7 @@ from main.mixins import admin_required, not_teacher_required, teacher_required
 from funcionario.models import ProfessorClasse
 from .models import Estudante, EstudanteClasse, EstudanteTransfer, EstudanteAlumni
 from .forms import EstudanteForm, EstudanteClasseForm, EstudanteTransferForm
+from .utils import build_estudante_timeline
 # disabled: horariu/valor removal
 # from valor.services import valor_completion_status
 
@@ -83,13 +85,31 @@ def estudante_detail_view(request, pk):
     return render(request, 'estudante/estudante/detail.html', {
         'estudante': estudante,
         'current_matricula': ec_base.filter(ano__is_active=True).first(),
-        'classes': ec_base.exclude(ano__is_active=True).order_by('-ano__ano'),
         'transfers': estudante.estudantetransfer_set.select_related(
             'estudante_classe__classe', 'estudante_classe__departamentu',
         ).order_by('-data_transfer'),
         'alumni_record': estudante.estudantealumni_set.select_related(
             'ano', 'estudante_classe__departamentu',
         ).first(),
+    })
+
+
+@not_teacher_required
+def estudante_history_view(request, pk):
+    estudante = get_object_or_404(Estudante, pk=pk)
+    return render(request, 'estudante/estudante/history.html', {
+        'estudante': estudante,
+        'timeline': build_estudante_timeline(estudante),
+    })
+
+
+@not_teacher_required
+def estudante_matricula_history_view(request, pk):
+    estudante = get_object_or_404(Estudante, pk=pk)
+    ec_base = estudante.estudanteclasse_set.select_related('ano', 'departamentu', 'classe', 'turma')
+    return render(request, 'estudante/estudante/matricula_history.html', {
+        'estudante': estudante,
+        'classes': ec_base.order_by('-ano__ano'),
     })
 
 
@@ -135,11 +155,21 @@ def estudante_delete_view(request, pk):
 @admin_required
 def estudante_matricula_create_view(request, pk):
     estudante = get_object_or_404(Estudante, pk=pk)
+    active_ano = Ano.objects.filter(is_active=True).first()
+    if not active_ano:
+        messages.error(request, "Seidauk iha tinan letivu aktivu. Config tinan aktivu uluk molok rejista matrikula.")
+        return redirect('estudante-detail', pk=pk)
+    if active_ano.is_end:
+        messages.error(request, f"Tinan letivu {active_ano.ano} ona remata. Labele rejista matrikula foun ba tinan ne'e.")
+        return redirect('estudante-detail', pk=pk)
     if request.method == 'POST':
         form = EstudanteClasseForm(request.POST)
         if form.is_valid():
             form.instance.estudante = estudante
             form.save()
+            EstudanteTransfer.objects.filter(
+                estudante=estudante, estudante_classe__isnull=True,
+            ).update(estudante_classe=form.instance)
             messages.success(request, 'Matrikula rejistadu ho susesu.')
             return redirect('estudante-detail', pk=pk)
     else:
@@ -154,6 +184,13 @@ def estudante_matricula_create_view(request, pk):
 @admin_required
 def estudante_transfer_create_view(request, pk):
     estudante = get_object_or_404(Estudante, pk=pk)
+    active_ano = Ano.objects.filter(is_active=True).first()
+    if not active_ano:
+        messages.error(request, "Seidauk iha tinan letivu aktivu. Config tinan aktivu uluk molok rejista transferénsia.")
+        return redirect('estudante-detail', pk=pk)
+    if active_ano.is_end:
+        messages.error(request, f"Tinan letivu {active_ano.ano} ona remata. Labele rejista transferénsia foun ba tinan ne'e.")
+        return redirect('estudante-detail', pk=pk)
     if request.method == 'POST':
         form = EstudanteTransferForm(request.POST)
         if form.is_valid():
@@ -283,6 +320,30 @@ def estudante_passa_view(request, pk):
         else:
             messages.error(request, f'{estudante.nome} seidauk iha matrikula ba ano atuál.')
     return redirect('estudante-passa-list')
+
+
+@admin_required
+def estudante_passa_bulk_view(request):
+    if request.method != 'POST':
+        return redirect('estudante-list')
+    ec_ids = request.POST.getlist('ec_ids')
+    active_ano = Ano.objects.filter(is_active=True).first()
+    if not ec_ids or not active_ano:
+        messages.warning(request, "Seidauk hili estudante ida ba marka Passa.")
+    else:
+        eligible = EstudanteClasse.objects.filter(
+            id__in=ec_ids, ano=active_ano, estudante__is_active=True,
+        ).exclude(is_passa=True)
+        count = eligible.update(is_passa=True)
+        skipped = len(ec_ids) - count
+        if count:
+            messages.success(request, f'{count} estudante marka ona "Passa" ba tinan ne\'e.')
+        if skipped:
+            messages.warning(request, f'{skipped} estudante la valida ona (la elegivel).')
+    next_url = request.POST.get('next')
+    if next_url and next_url.startswith('/'):
+        return redirect(next_url)
+    return redirect('estudante-list')
 
 
 @not_teacher_required
@@ -484,30 +545,42 @@ def estudante_alumni_candidates_view(request):
     candidates = EstudanteClasse.objects.filter(
         ano__is_active=True, classe__classe__startswith='12',
         is_passa=True, estudante__is_alumni=False, estudante__is_active=True,
-    ).select_related('estudante', 'classe', 'turma', 'departamentu').order_by(
-        'turma__turma', 'estudante__nome'
-    )
-    return render(request, 'estudante/estudanteAlumni/candidates.html', {'candidates': candidates})
+    ).select_related('estudante', 'classe', 'turma', 'departamentu')
+
+    departamentu_filter = request.GET.get('departamentu', '').strip()
+    if departamentu_filter:
+        candidates = candidates.filter(departamentu_id=departamentu_filter)
+
+    classe_filter = request.GET.get('classe', '').strip()
+    if classe_filter:
+        candidates = candidates.filter(classe_id=classe_filter)
+
+    turma_filter = request.GET.get('turma', '').strip()
+    if turma_filter:
+        candidates = candidates.filter(turma_id=turma_filter)
+
+    candidates = candidates.order_by('turma__turma', 'estudante__nome')
+
+    return render(request, 'estudante/estudanteAlumni/candidates.html', {
+        'candidates': candidates,
+        'departamentu_filter': departamentu_filter,
+        'classe_filter': classe_filter,
+        'turma_filter': turma_filter,
+        'departamentu_list': Departamento.objects.all(),
+        'classe_list': Classe.objects.filter(classe__startswith='12'),
+        'turma_list': Turma.objects.all(),
+        'has_filters': any([departamentu_filter, classe_filter, turma_filter]),
+    })
 
 
 @admin_required
 def estudante_alumni_create_view(request, pk):
     estudante = get_object_or_404(Estudante, pk=pk)
     if request.method == 'POST':
-        # disabled: horariu/valor removal (graduation is now unconditional)
-        # incomplete = []
-        # for ec in estudante.estudanteclasse_set.select_related('classe'):
-        #     status = valor_completion_status(ec)
-        #     if not status['complete']:
-        #         incomplete.append(f"{ec.classe} ({status['filled']}/{status['required']})")
-        #
-        # if incomplete:
-        #     messages.error(
-        #         request,
-        #         f"{estudante.nome} seidauk kompleta valor husi klase: {', '.join(incomplete)}.",
-        #     )
-        # else:
         active_ano = Ano.objects.filter(is_active=True).first()
+        if not active_ano:
+            messages.error(request, "Seidauk iha tinan letivu aktivu.")
+            return redirect('estudante-alumni-candidates')
         grad_classe = estudante.estudanteclasse_set.filter(
             ano=active_ano, classe__classe__startswith='12',
         ).order_by('-data_enrollment').first()
@@ -522,6 +595,47 @@ def estudante_alumni_create_view(request, pk):
             estudante.is_active = False
             estudante.save(update_fields=['is_alumni', 'is_active'])
             messages.success(request, f'{estudante.nome} hatama ona ba Alumni.')
+    return redirect('estudante-alumni-candidates')
+
+
+@admin_required
+def estudante_alumni_bulk_create_view(request):
+    if request.method != 'POST':
+        return redirect('estudante-alumni-candidates')
+
+    active_ano = Ano.objects.filter(is_active=True).first()
+    if not active_ano:
+        messages.error(request, "Seidauk iha tinan letivu aktivu.")
+        return redirect('estudante-alumni-candidates')
+
+    ec_ids = request.POST.getlist('ec_ids')
+    if not ec_ids:
+        messages.warning(request, "Seidauk hili estudante ida ba Alumni.")
+        return redirect('estudante-alumni-candidates')
+
+    eligible = EstudanteClasse.objects.filter(
+        id__in=ec_ids, ano=active_ano, classe__classe__startswith='12',
+        is_passa=True, estudante__is_alumni=False, estudante__is_active=True,
+    ).select_related('estudante')
+
+    success_count = 0
+    with transaction.atomic():
+        for grad_classe in eligible:
+            estudante = grad_classe.estudante
+            EstudanteAlumni.objects.create(
+                estudante=estudante, estudante_classe=grad_classe,
+                data_alumni=timezone.now().date(), ano=active_ano,
+            )
+            estudante.is_alumni = True
+            estudante.is_active = False
+            estudante.save(update_fields=['is_alumni', 'is_active'])
+            success_count += 1
+
+    skipped = len(ec_ids) - success_count
+    if success_count:
+        messages.success(request, f'{success_count} estudante hatama ona ba Alumni.')
+    if skipped:
+        messages.warning(request, f'{skipped} estudante la valida ona (la elegivel) ka hetan sai husi lista.')
     return redirect('estudante-alumni-candidates')
 
 
