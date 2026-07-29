@@ -1,0 +1,119 @@
+{% extends 'main/base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Matrikula Kandidatu Foun — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'estudante-list' %}">Estudante</a></li>
+<li class="breadcrumb-item active">Matrikula Kandidatu Foun</li>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h5 class="fw-bold mb-0"><i class="bi bi-person-plus me-2"></i>Matrikula Kandidatu Foun</h5>
+    <a href="{% url 'estudante-list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Fila Ba Lista
+    </a>
+</div>
+
+{% if not active_ano %}
+<div class="alert alert-warning">Seidauk iha tinan letivu aktivu. Config tinan aktivu uluk molok rejista matrikula.</div>
+{% else %}
+
+<!-- Search -->
+<form method="get" class="row gx-2 gy-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Buka</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+               placeholder="Naran ka EMIS..." style="min-width: 200px;">
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Distritu</label>
+        <select name="distrito" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for dt in distrito_list %}
+            <option value="{{ dt.id }}" {% if distrito_filter == dt.id|stringformat:"s" %}selected{% endif %}>{{ dt.distrito }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary btn-sm" type="submit">
+            <i class="bi bi-funnel me-1"></i>Filtra
+        </button>
+        {% if has_filters %}
+        <a href="{% url 'estudante-matricula-candidates' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-x"></i>
+        </a>
+        {% endif %}
+    </div>
+</form>
+
+<form method="post" action="{% url 'estudante-matricula-bulk-review' %}"
+      onsubmit="return confirm('Konfirma dadus matrikula ba estudante selesiona?')">
+    {% csrf_token %}
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card table-card">
+                <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between">
+                    <span>Estudante Seidauk Matricula ({{ estudantes|length }})</span>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-center" style="width: 2.5rem;">
+                                    <input type="checkbox" class="form-check-input" id="selectAllMatriculaCandidates" title="Selesiona Hotu">
+                                </th>
+                                <th>Naran</th>
+                                <th>EMIS</th>
+                                <th>Distritu</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for est in estudantes %}
+                            <tr>
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input matricula-candidate-checkbox" name="estudante_ids"
+                                           value="{{ est.pk }}" {% if est.pk|stringformat:"s" in reselect_ids %}checked{% endif %}>
+                                </td>
+                                <td class="fw-semibold">{{ est.nome }}</td>
+                                <td><span class="font-monospace small">{{ est.emis }}</span></td>
+                                <td>{{ est.distrito }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">Seidauk iha kandidatu — estudante hotu-hotu ona matricula ba tinan ne'e.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header bg-white fw-semibold">Dadus Matrikula (aplika ba hotu-hotu selesiona)</div>
+                <div class="card-body">
+                    {% crispy form %}
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var selectAll = document.getElementById('selectAllMatriculaCandidates');
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            document.querySelectorAll('.matricula-candidate-checkbox').forEach(function (cb) {
+                cb.checked = selectAll.checked;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

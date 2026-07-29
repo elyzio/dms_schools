@@ -9,6 +9,19 @@
 {% endblock %}
 
 {% block content %}
+{% if pending_in_transfer %}
+<div class="alert alert-warning d-flex align-items-center justify-content-between">
+    <span>
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        {{ estudante.nome }} mai husi transferénsia tama ({{ pending_in_transfer.data_transfer }}) maibe seidauk iha matrikula ba tinan ne'e.
+    </span>
+    {% if request.user|is_admin %}
+    <a href="{% url 'estudante-matricula' estudante.pk %}" class="btn btn-sm btn-warning text-dark">
+        <i class="bi bi-plus-lg me-1"></i>Kompleta Matrikula
+    </a>
+    {% endif %}
+</div>
+{% endif %}
 <div class="d-flex align-items-center justify-content-between mb-3">
     <h5 class="fw-bold mb-0">
         <i class="bi bi-person-vcard me-2"></i>{{ estudante.nome }}

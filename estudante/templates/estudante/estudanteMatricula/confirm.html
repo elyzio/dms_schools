@@ -1,0 +1,66 @@
+{% extends 'main/base.html' %}
+
+{% block title %}Konfirma Matrikula — SI Schools{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'estudante-list' %}">Estudante</a></li>
+<li class="breadcrumb-item"><a href="{% url 'estudante-matricula-candidates' %}">Matrikula Kandidatu Foun</a></li>
+<li class="breadcrumb-item active">Konfirma</li>
+{% endblock %}
+
+{% block content %}
+<h5 class="fw-bold mb-3"><i class="bi bi-clipboard-check me-2"></i>Konfirma Matrikula</h5>
+
+<div class="alert alert-warning">
+    Favor rekonfirma dadus iha okos — hotu-hotu estudante iha lista ne'e sei hetan matrikula ho <strong>klase/turma hanesan</strong> kuandu konfirma.
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Tinan Letivu</dt><dd class="col-sm-9">{{ cleaned.ano }}</dd>
+            <dt class="col-sm-3">Departamentu</dt><dd class="col-sm-9">{{ cleaned.departamentu }}</dd>
+            <dt class="col-sm-3">Klase</dt><dd class="col-sm-9">{{ cleaned.classe }}</dd>
+            <dt class="col-sm-3">Turma</dt><dd class="col-sm-9">{{ cleaned.turma }}</dd>
+            <dt class="col-sm-3">Data Enrollment</dt><dd class="col-sm-9">{{ cleaned.data_enrollment }}</dd>
+            <dt class="col-sm-3">Transfere Klaran Tinan</dt><dd class="col-sm-9">{{ cleaned.is_mid_year_transfer|yesno:"Sin,Lae" }}</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card table-card mb-3">
+    <div class="card-header bg-white fw-semibold">Estudante Sei Hetan Matrikula ({{ estudantes|length }})</div>
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Naran</th><th>EMIS</th></tr>
+            </thead>
+            <tbody>
+                {% for est in estudantes %}
+                <tr><td class="fw-semibold">{{ est.nome }}</td><td><span class="font-monospace small">{{ est.emis }}</span></td></tr>
+                {% empty %}
+                <tr><td colspan="2" class="text-center text-muted py-4">Laiha estudante valida iha selesiona.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<form method="post" action="{% url 'estudante-matricula-bulk-commit' %}"
+      onsubmit="return confirm('Konfirma final — hatama matrikula ba {{ estudantes|length }} estudante?')">
+    {% csrf_token %}
+    <input type="hidden" name="ano" value="{{ cleaned.ano.id }}">
+    <input type="hidden" name="departamentu" value="{{ cleaned.departamentu.id }}">
+    <input type="hidden" name="classe" value="{{ cleaned.classe.id }}">
+    <input type="hidden" name="turma" value="{{ cleaned.turma.id }}">
+    <input type="hidden" name="data_enrollment" value="{{ cleaned.data_enrollment|date:'Y-m-d' }}">
+    {% if cleaned.is_mid_year_transfer %}<input type="hidden" name="is_mid_year_transfer" value="on">{% endif %}
+    {% for est in estudantes %}
+    <input type="hidden" name="estudante_ids" value="{{ est.pk }}">
+    {% endfor %}
+    <a href="{% url 'estudante-matricula-candidates' %}" class="btn btn-outline-secondary">Kansela</a>
+    <button type="submit" class="btn btn-primary" {% if not estudantes %}disabled{% endif %}>
+        <i class="bi bi-check2-circle me-1"></i>Konfirma Matrikula
+    </button>
+</form>
+{% endblock %}

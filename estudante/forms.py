@@ -1,7 +1,8 @@
 from django import forms
+from django.utils import timezone
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Row, Column, Field, Submit, HTML, Fieldset
-from custom.models import Ano
+from custom.models import Ano, Turma
 from .models import Estudante, EstudanteClasse, EstudanteTransfer
 
 
@@ -116,6 +117,37 @@ class EstudanteClasseForm(forms.ModelForm):
             ),
             Submit('submit', 'Matrikula', css_class='btn btn-primary'),
             HTML('<a href="javascript:history.back()" class="btn btn-outline-secondary ms-2">Kansela</a>'),
+        )
+
+
+class ReinskrisaunBulkTurmaForm(forms.Form):
+    """Mode B bulk-reinskrisaun form — deliberately has no Classe/Departamentu field.
+
+    The target classe for this action always comes from the drill-down URL the
+    admin is already on, never from user input, so a wrong-classe mistake is
+    structurally impossible rather than merely validated against.
+    """
+    turma = forms.ModelChoiceField(queryset=Turma.objects.all(), label='Turma')
+    data_enrollment = forms.DateField(
+        widget=forms.DateInput(attrs={'type': 'date'}),
+        initial=timezone.now,
+        label='Data Enrollment',
+    )
+    is_mid_year_transfer = forms.BooleanField(required=False, label="Transfere iha klaran tinan?")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        # Rendered inside a <form> the template already provides (a modal needs
+        # the outer <form> in place before JS injects hidden ec_ids inputs),
+        # so crispy must not also emit its own <form> tag here.
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            Row(
+                Column('turma', css_class='col-md-6'),
+                Column('data_enrollment', css_class='col-md-6'),
+            ),
+            'is_mid_year_transfer',
         )
 
 

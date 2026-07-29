@@ -1,6 +1,7 @@
 {% extends 'main/base.html' %}
 {% load static %}
 {% load role_tags %}
+{% load crispy_forms_tags %}
 
 {% block title %}{{ title }} — {{ classe }} {{ departamentu.sigla|default:departamentu.departamento }} — SI Schools{% endblock %}
 
@@ -42,11 +43,35 @@
     {% endif %}
 </form>
 
-<div class="card table-card">
+{% if kind == 'pending' and target_classe and request.user|is_admin %}
+<form id="directPassForm" method="post" action="{% url 'estudante-reinskrisaun-bulk-direct' classe.id departamentu.id %}"
+      onsubmit="return confirm('Reinskrisaun DIRETA ba estudante selesiona — sira sei tama {{ target_classe }} ho turma rasik hanesan uluk?')">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+{% endif %}
+    <div class="card table-card">
+        {% if kind == 'pending' and target_classe and request.user|is_admin %}
+        <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <span>Lista Estudante — sei reinskrisaun ba <span class="text-primary">{{ target_classe }}</span></span>
+            <div class="d-flex gap-2">
+                <button type="submit" form="directPassForm" class="btn btn-sm btn-primary">
+                    <i class="bi bi-arrow-repeat me-1"></i>Reinskrisaun Direta ba Selesiona
+                </button>
+                <button type="button" id="openBulkFormModal" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-ui-checks me-1"></i>Reinskrisaun ho Formuláriu
+                </button>
+            </div>
+        </div>
+        {% endif %}
     <div class="card-body">
         <table id="reinskrisaunDrillTable" class="table table-hover table-bordered align-middle mb-0 w-100">
             <thead class="table-light">
                 <tr>
+                    {% if kind == 'pending' and target_classe and request.user|is_admin %}
+                    <th class="text-center" style="width: 2.5rem;">
+                        <input type="checkbox" class="form-check-input" id="selectAllReinskrisaun" title="Selesiona Hotu">
+                    </th>
+                    {% endif %}
                     <th>No.</th>
                     <th>Naran Kompletu</th>
                     <th>Klase Anterior</th>
@@ -57,6 +82,11 @@
             <tbody>
                 {% for ec in rows %}
                 <tr>
+                    {% if kind == 'pending' and target_classe and request.user|is_admin %}
+                    <td class="text-center">
+                        <input type="checkbox" class="form-check-input reinskrisaun-checkbox" name="ec_ids" value="{{ ec.id }}">
+                    </td>
+                    {% endif %}
                     <td class="text-muted small">{{ forloop.counter }}</td>
                     <td>
                         <a href="{% url 'estudante-detail' ec.estudante.pk %}" class="fw-semibold text-decoration-none">
@@ -100,7 +130,41 @@
             </tbody>
         </table>
     </div>
+    </div>
+{% if kind == 'pending' and target_classe and request.user|is_admin %}
+</form>
+
+<!-- Mode B: select + modal form (Turma only — Classe is locked server-side to {{ target_classe }}) -->
+<div class="modal fade" id="bulkReinskrisaunModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="modalReinskrisaunForm" method="post" action="{% url 'estudante-reinskrisaun-bulk-form' classe.id departamentu.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div id="modalEcIdsContainer"></div>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold">Reinskrisaun ho Formuláriu</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kansela"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Klase Destinu: <strong class="text-primary">{{ target_classe }}</strong>
+                        <span class="text-muted">({{ departamentu.sigla|default:departamentu.departamento }})</span>
+                    </p>
+                    <p class="text-muted small mb-3" id="modalSelectedCount">0 estudante selesiona.</p>
+                    {% crispy bulk_form %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Kansela</button>
+                    <button type="submit" class="btn btn-primary" id="modalSubmitBtn">
+                        <i class="bi bi-arrow-repeat me-1"></i>Konfirma Reinskrisaun
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block extra_css %}
@@ -121,9 +185,14 @@
 <script src="{% static 'assets/datatables/js/buttons.print.min.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    new DataTable('#reinskrisaunDrillTable', {
-        order: [[1, 'asc']],
-        columnDefs: [
+    var hasBulkUi = {% if kind == 'pending' and target_classe and request.user|is_admin %}true{% else %}false{% endif %};
+    var table = new DataTable('#reinskrisaunDrillTable', {
+        order: [[hasBulkUi ? 1 : 0, 'asc']],
+        columnDefs: hasBulkUi ? [
+            { targets: 0, orderable: false, searchable: false },
+            { targets: 1, orderable: false, searchable: false },
+            { targets: -1, orderable: false, searchable: false },
+        ] : [
             { targets: 0, orderable: false, searchable: false },
             { targets: -1, orderable: false, searchable: false },
         ],
@@ -147,6 +216,51 @@ document.addEventListener('DOMContentLoaded', function () {
             },
         },
     });
+
+    if (!hasBulkUi) return;
+
+    function checkedBoxes() {
+        return table.rows().nodes().to$().find('.reinskrisaun-checkbox');
+    }
+
+    var selectAll = document.getElementById('selectAllReinskrisaun');
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            checkedBoxes().prop('checked', selectAll.checked);
+        });
+    }
+
+    var openModalBtn = document.getElementById('openBulkFormModal');
+    if (openModalBtn) {
+        openModalBtn.addEventListener('click', function () {
+            var checked = checkedBoxes().filter(':checked');
+            if (checked.length === 0) {
+                alert("Hili estudante uluk molok loke formuláriu.");
+                return;
+            }
+            var container = document.getElementById('modalEcIdsContainer');
+            container.innerHTML = '';
+            checked.each(function () {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ec_ids';
+                input.value = this.value;
+                container.appendChild(input);
+            });
+            document.getElementById('modalSelectedCount').textContent = checked.length + ' estudante selesiona.';
+            var modalEl = document.getElementById('bulkReinskrisaunModal');
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        });
+    }
+
+    var modalForm = document.getElementById('modalReinskrisaunForm');
+    if (modalForm) {
+        modalForm.addEventListener('submit', function (e) {
+            if (!confirm("Reinskrisaun estudante selesiona ho formuláriu ne'e?")) {
+                e.preventDefault();
+            }
+        });
+    }
 });
 </script>
 {% endblock %}

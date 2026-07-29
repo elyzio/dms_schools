@@ -2,12 +2,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q, Prefetch
+from django.urls import reverse
 from django.utils import timezone
 from custom.models import Departamento, Classe, Turma, Distrito, Ano
 from main.mixins import admin_required, not_teacher_required, teacher_required
 from funcionario.models import ProfessorClasse
 from .models import Estudante, EstudanteClasse, EstudanteTransfer, EstudanteAlumni
-from .forms import EstudanteForm, EstudanteClasseForm, EstudanteTransferForm
+from .forms import EstudanteForm, EstudanteClasseForm, EstudanteTransferForm, ReinskrisaunBulkTurmaForm
 from .utils import build_estudante_timeline
 # disabled: horariu/valor removal
 # from valor.services import valor_completion_status
@@ -91,6 +92,9 @@ def estudante_detail_view(request, pk):
         'alumni_record': estudante.estudantealumni_set.select_related(
             'ano', 'estudante_classe__departamentu',
         ).first(),
+        'pending_in_transfer': estudante.estudantetransfer_set.filter(
+            tipo='IN', estudante_classe__isnull=True,
+        ).order_by('-data_transfer').first(),
     })
 
 
@@ -167,6 +171,9 @@ def estudante_matricula_create_view(request, pk):
         if form.is_valid():
             form.instance.estudante = estudante
             form.save()
+            # Last-resort safety net: backfill any pre-existing null IN-transfer FK
+            # for this student (the normal path now redirects straight here from
+            # estudante_transfer_create_view, but this catches older/skipped cases).
             EstudanteTransfer.objects.filter(
                 estudante=estudante, estudante_classe__isnull=True,
             ).update(estudante_classe=form.instance)
@@ -175,10 +182,116 @@ def estudante_matricula_create_view(request, pk):
     else:
         initial = {
             k: v for k, v in request.GET.items()
-            if k in ('classe', 'departamentu', 'turma') and v
+            if k in ('classe', 'departamentu', 'turma', 'data_enrollment', 'is_mid_year_transfer') and v
         }
         form = EstudanteClasseForm(initial=initial)
     return render(request, 'estudante/estudanteClasse/form.html', {'form': form, 'estudante': estudante})
+
+
+# =============================================================================
+# BULK MATRICULA (brand-new students — free list + mandatory confirm step)
+# =============================================================================
+
+@admin_required
+def estudante_matricula_candidates_view(request):
+    active_ano = Ano.objects.filter(is_active=True).first()
+    # Genuinely new students only — zero EstudanteClasse rows in any year.
+    # Anyone with prior enrollment history (even from an old, non-active year)
+    # belongs in Reinskrisaun instead, which knows their actual origin classe;
+    # this list must never offer them a free-choice class/turma form.
+    qs = Estudante.objects.filter(is_active=True, is_delete=False, estudanteclasse__isnull=True)
+
+    q = request.GET.get('q', '').strip()
+    if q:
+        qs = qs.filter(Q(nome__icontains=q) | Q(emis__icontains=q))
+    distrito = request.GET.get('distrito', '').strip()
+    if distrito:
+        qs = qs.filter(distrito_id=distrito)
+
+    return render(request, 'estudante/estudanteMatricula/candidates.html', {
+        'estudantes': qs.distinct().order_by('nome'),
+        'form': EstudanteClasseForm(),
+        'active_ano': active_ano,
+        'q': q,
+        'distrito_filter': distrito,
+        'distrito_list': Distrito.objects.all(),
+        'has_filters': any([q, distrito]),
+    })
+
+
+@admin_required
+def estudante_matricula_bulk_review_view(request):
+    if request.method != 'POST':
+        return redirect('estudante-matricula-candidates')
+
+    estudante_ids = request.POST.getlist('estudante_ids')
+    form = EstudanteClasseForm(request.POST)
+
+    if not estudante_ids:
+        messages.warning(request, "Seidauk hili estudante ida.")
+        return redirect('estudante-matricula-candidates')
+
+    if not form.is_valid():
+        messages.error(request, "Formuláriu la valida — favor korije.")
+        return render(request, 'estudante/estudanteMatricula/candidates.html', {
+            'estudantes': Estudante.objects.filter(pk__in=estudante_ids),
+            'form': form,
+            'reselect_ids': set(estudante_ids),
+            'active_ano': Ano.objects.filter(is_active=True).first(),
+            'distrito_list': Distrito.objects.all(),
+        })
+
+    selected = Estudante.objects.filter(
+        pk__in=estudante_ids, is_active=True, is_delete=False,
+    ).exclude(estudanteclasse__ano=form.cleaned_data['ano']).order_by('nome')
+
+    return render(request, 'estudante/estudanteMatricula/confirm.html', {
+        'estudantes': selected,
+        'cleaned': form.cleaned_data,
+        'post_data': request.POST,
+    })
+
+
+@admin_required
+def estudante_matricula_bulk_commit_view(request):
+    if request.method != 'POST':
+        return redirect('estudante-matricula-candidates')
+
+    estudante_ids = request.POST.getlist('estudante_ids')
+    form = EstudanteClasseForm(request.POST)
+    if not estudante_ids or not form.is_valid():
+        messages.error(request, "Dadus la kompletu — favor hahu fila fali.")
+        return redirect('estudante-matricula-candidates')
+
+    active_ano = form.cleaned_data['ano']
+    eligible = Estudante.objects.filter(
+        pk__in=estudante_ids, is_active=True, is_delete=False,
+    ).exclude(estudanteclasse__ano=active_ano)
+
+    success = 0
+    with transaction.atomic():
+        for est in eligible:
+            ec, created = EstudanteClasse.objects.get_or_create(
+                estudante=est, ano=active_ano,
+                classe=form.cleaned_data['classe'], turma=form.cleaned_data['turma'],
+                defaults={
+                    'departamentu': form.cleaned_data['departamentu'],
+                    'data_enrollment': form.cleaned_data['data_enrollment'],
+                    'is_mid_year_transfer': form.cleaned_data['is_mid_year_transfer'],
+                },
+            )
+            if created:
+                EstudanteTransfer.objects.filter(
+                    estudante=est, estudante_classe__isnull=True,
+                ).update(estudante_classe=ec)
+                success += 1
+
+    skipped = len(estudante_ids) - success
+    if success:
+        messages.success(request, f"{success} estudante hetan matrikula foun ho susesu.")
+    if skipped:
+        messages.warning(request, f"{skipped} estudante la valida ona (matrikula ona iha entretantu).")
+    return redirect('estudante-matricula-candidates')
 
 
 @admin_required
@@ -204,6 +317,13 @@ def estudante_transfer_create_view(request, pk):
                 estudante.is_active = False
             estudante.save(update_fields=['is_transfer', 'is_active'])
             messages.success(request, 'Transferénsia rejistadu ho susesu.')
+            if form.instance.tipo == 'IN' and form.instance.estudante_classe_id is None:
+                messages.info(request, f"Kompleta matrikula ba {estudante.nome} atu remata transferénsia tama.")
+                prefill_date = form.instance.data_aseita or form.instance.data_transfer
+                matricula_url = reverse('estudante-matricula', args=[pk])
+                return redirect(
+                    f"{matricula_url}?is_mid_year_transfer=1&data_enrollment={prefill_date:%Y-%m-%d}"
+                )
             return redirect('estudante-detail', pk=pk)
     else:
         initial = {
@@ -503,6 +623,15 @@ def _reinskrisaun_drill(request, classe_id, departamentu_id, kind, title):
             else:
                 enriched = [ec for ec in enriched if str(ec.turma_id) == turma_filter]
 
+    # Bulk reinskrisaun (Mode A/B) only applies to the 'pending' drill — the target
+    # classe is always this cell's own next-classe, never user-chosen.
+    target_classe = None
+    bulk_form = None
+    if kind == 'pending' and active_ano and last_ano:
+        target_classe = _next_classe_map().get(int(classe_id))
+        if target_classe:
+            bulk_form = ReinskrisaunBulkTurmaForm()
+
     return render(request, 'estudante/estudanteReinskrisaun/drill_list.html', {
         'title': title,
         'kind': kind,
@@ -513,6 +642,8 @@ def _reinskrisaun_drill(request, classe_id, departamentu_id, kind, title):
         'rows': enriched,
         'turma_options': turma_options,
         'turma_filter': turma_filter,
+        'target_classe': target_classe,
+        'bulk_form': bulk_form,
     })
 
 
@@ -534,6 +665,106 @@ def estudante_reinskrisaun_ona_view(request, classe_id, departamentu_id):
 @not_teacher_required
 def estudante_reinskrisaun_repete_view(request, classe_id, departamentu_id):
     return _reinskrisaun_drill(request, classe_id, departamentu_id, 'repete', 'Seidauk Passa (Repete)')
+
+
+def _reinskrisaun_bulk_eligible(classe_id, departamentu_id, active_ano, last_ano, ec_ids):
+    """Shared eligibility query for both bulk reinskrisaun modes."""
+    reenrolled_ids = set(
+        EstudanteClasse.objects.filter(ano=active_ano).values_list('estudante_id', flat=True)
+    )
+    return EstudanteClasse.objects.filter(
+        id__in=ec_ids, ano=last_ano, classe_id=classe_id, departamentu_id=departamentu_id,
+        is_passa=True, estudante__is_active=True,
+    ).exclude(estudante_id__in=reenrolled_ids).select_related('estudante', 'turma')
+
+
+def _reinskrisaun_bulk_redirect(request, classe_id, departamentu_id):
+    next_url = request.POST.get('next')
+    if next_url and next_url.startswith('/'):
+        return redirect(next_url)
+    return redirect('estudante-reinskrisaun-pendente', classe_id=classe_id, departamentu_id=departamentu_id)
+
+
+@admin_required
+def estudante_reinskrisaun_bulk_direct_view(request, classe_id, departamentu_id):
+    """Mode A — one click, no form: promote each selected student straight to
+    the classe's own computed next-classe, keeping their own prior turma."""
+    if request.method != 'POST':
+        return redirect('estudante-reinskrisaun-pendente', classe_id=classe_id, departamentu_id=departamentu_id)
+
+    ec_ids = request.POST.getlist('ec_ids')
+    active_ano, last_ano = _reinskrisaun_anos()
+    target_classe = _next_classe_map().get(int(classe_id)) if active_ano and last_ano else None
+
+    if not ec_ids or not active_ano or not last_ano or not target_classe:
+        messages.warning(request, "Seidauk hili estudante, ka klase ne'e la iha 'próximu klase'.")
+    else:
+        old_ecs = _reinskrisaun_bulk_eligible(classe_id, departamentu_id, active_ano, last_ano, ec_ids)
+        success = 0
+        with transaction.atomic():
+            for old_ec in old_ecs:
+                _, created = EstudanteClasse.objects.get_or_create(
+                    estudante=old_ec.estudante, ano=active_ano,
+                    classe=target_classe, turma=old_ec.turma,
+                    defaults={'departamentu_id': departamentu_id, 'data_enrollment': timezone.now().date()},
+                )
+                if created:
+                    EstudanteTransfer.objects.filter(
+                        estudante=old_ec.estudante, estudante_classe__isnull=True,
+                    ).update(estudante_classe=old_ec.estudante.estudanteclasse_set.filter(
+                        ano=active_ano, classe=target_classe, turma=old_ec.turma,
+                    ).first())
+                    success += 1
+        skipped = len(ec_ids) - success
+        if success:
+            messages.success(request, f"{success} estudante reinskrisaun ho susesu ba {target_classe}.")
+        if skipped:
+            messages.warning(request, f"{skipped} estudante la valida ona (la elegivel ka ona reinskrisaun).")
+
+    return _reinskrisaun_bulk_redirect(request, classe_id, departamentu_id)
+
+
+@admin_required
+def estudante_reinskrisaun_bulk_form_view(request, classe_id, departamentu_id):
+    """Mode B — select students then fill a shared form. The form only exposes
+    Turma; the target Classe always comes from this URL, never from POST data."""
+    if request.method != 'POST':
+        return redirect('estudante-reinskrisaun-pendente', classe_id=classe_id, departamentu_id=departamentu_id)
+
+    ec_ids = request.POST.getlist('ec_ids')
+    active_ano, last_ano = _reinskrisaun_anos()
+    target_classe = _next_classe_map().get(int(classe_id)) if active_ano and last_ano else None
+    form = ReinskrisaunBulkTurmaForm(request.POST)
+
+    if not ec_ids or not active_ano or not last_ano or not target_classe or not form.is_valid():
+        messages.error(request, "Formuláriu la valida ka seidauk hili estudante.")
+    else:
+        old_ecs = _reinskrisaun_bulk_eligible(classe_id, departamentu_id, active_ano, last_ano, ec_ids)
+        turma = form.cleaned_data['turma']
+        success = 0
+        with transaction.atomic():
+            for old_ec in old_ecs:
+                new_ec, created = EstudanteClasse.objects.get_or_create(
+                    estudante=old_ec.estudante, ano=active_ano,
+                    classe=target_classe, turma=turma,
+                    defaults={
+                        'departamentu_id': departamentu_id,
+                        'data_enrollment': form.cleaned_data['data_enrollment'],
+                        'is_mid_year_transfer': form.cleaned_data['is_mid_year_transfer'],
+                    },
+                )
+                if created:
+                    EstudanteTransfer.objects.filter(
+                        estudante=old_ec.estudante, estudante_classe__isnull=True,
+                    ).update(estudante_classe=new_ec)
+                    success += 1
+        skipped = len(ec_ids) - success
+        if success:
+            messages.success(request, f"{success} estudante reinskrisaun ho susesu ba {target_classe} / {turma}.")
+        if skipped:
+            messages.warning(request, f"{skipped} estudante la valida ona (la elegivel ka ona reinskrisaun).")
+
+    return _reinskrisaun_bulk_redirect(request, classe_id, departamentu_id)
 
 
 # =============================================================================

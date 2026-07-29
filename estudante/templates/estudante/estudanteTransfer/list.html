@@ -95,6 +95,10 @@
                     <td>
                         {% if tr.estudante_classe %}
                         <span class="font-monospace small">{{ tr.estudante_classe.departamentu.sigla|default:tr.estudante_classe.departamentu.departamento }}/{{ tr.estudante_classe.classe }}</span>
+                        {% elif tr.tipo == 'IN' %}
+                        <a href="{% url 'estudante-matricula' tr.estudante.pk %}" class="badge bg-warning text-dark text-decoration-none" title="Kompleta Matrikula">
+                            <i class="bi bi-exclamation-triangle me-1"></i>Kompleta Matrikula
+                        </a>
                         {% else %}
                         <span class="text-muted">—</span>
                         {% endif %}
