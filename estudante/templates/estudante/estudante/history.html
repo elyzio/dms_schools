@@ -10,9 +10,9 @@
 
 {% block content %}
 <div class="d-flex align-items-center justify-content-between mb-3">
-    <h5 class="fw-bold mb-0"><i class="bi bi-clock-history me-2"></i>Istória Rejistu</h5>
+    <h5 class="fw-bold mb-0"><i class="bi bi-clock-history me-2"></i>Istória Estudante</h5>
     <a href="{% url 'estudante-detail' estudante.pk %}" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left me-1"></i>Fila ba Estudante
+        <i class="bi bi-arrow-left me-1"></i>
     </a>
 </div>
 
@@ -52,7 +52,7 @@
 
     <!-- RIGHT: timeline -->
     <div class="col-md-8">
-        <h6 class="fw-semibold mb-2">Timeline — Foun ba Antigu</h6>
+        <h6 class="fw-semibold mb-2">Istória Mudansa ba Estudante</h6>
 
         {% for entry in timeline %}
         <div class="card mb-2 bg-primary-subtle border-primary-subtle{% if forloop.counter > 25 %} d-none hist-hidden{% endif %}">
@@ -74,7 +74,7 @@
                 </button>
                 <div class="collapse" id="hist-{{ forloop.counter }}">
                     <div class="px-3 pb-3 small">
-                        <div><span class="text-muted">Timestamp:</span> {{ entry.date|date:"d/m/Y H:i" }}</div>
+                        <div><span class="text-muted">Data Aksaun:</span> {{ entry.date|date:"d/m/Y H:i" }}</div>
                         <div><span class="text-muted">Aksaun:</span> {{ entry.action }}</div>
                         <div><span class="text-muted">Utilizador:</span> {{ entry.user|default:"Sistema" }}</div>
                         {% if entry.ano_akademiku %}

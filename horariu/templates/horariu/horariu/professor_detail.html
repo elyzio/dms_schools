@@ -17,8 +17,8 @@
         Horariu — {{ professor.nome }}
     </h5>
     {% if not request.user|is_teacher %}
-    <a href="{% url 'horariu-list' %}" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left me-1"></i>Fila Ba Lista
+    <a href="{% url 'horariu-list' %}" class="btn btn-outline-secondary btn-sm" title="Fila Ba Lista">
+        <i class="bi bi-arrow-left"></i>
     </a>
     {% endif %}
 </div>

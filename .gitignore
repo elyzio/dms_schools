@@ -65,5 +65,9 @@ pip-delete-this-directory.txt
 *.egg-info/
 .claude/
 
+# backup files
+*.bac
+*.bak
+
 flow/
 plans/
