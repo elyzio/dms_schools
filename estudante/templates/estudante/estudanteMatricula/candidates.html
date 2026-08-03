@@ -17,7 +17,12 @@
 </div>
 
 {% if not active_ano %}
-<div class="alert alert-warning">Seidauk iha tinan letivu aktivu. Config tinan aktivu uluk molok rejista matrikula.</div>
+<div class="alert alert-warning">Tinan akademika sei Inativu. Aktiva Tinan Akademika, molok rejista matrikula.</div>
+{% elif active_ano.is_end %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Tinan akademika sei Inativu — matríkula estudante foun sei blokeadu to'o reativa ka ativa tinan akademika foun.
+</div>
 {% else %}
 
 <!-- Search -->
@@ -49,7 +54,8 @@
 </form>
 
 <form method="post" action="{% url 'estudante-matricula-bulk-review' %}"
-      onsubmit="return confirm('Konfirma dadus matrikula ba estudante selesiona?')">
+      data-confirm-title="Matrikula Kandidatu" data-confirm-label="Konfirma"
+      data-confirm-message="Konfirma dadus matrikula ba estudante selesiona?">
     {% csrf_token %}
     <div class="row g-3">
         <div class="col-lg-8">

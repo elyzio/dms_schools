@@ -63,7 +63,8 @@
 </form>
 
 <form method="post" action="{% url 'estudante-alumni-bulk-create' %}"
-      onsubmit="return confirm('Hatama estudante selesiona ba Alumni?')">
+      data-confirm-title="Hatama ba Alumni" data-confirm-label="Hatama"
+      data-confirm-message="Hatama estudante selesiona ba Alumni?">
     {% csrf_token %}
     <div class="card table-card">
         <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between">
@@ -88,6 +89,7 @@
                         <th>Klase</th>
                         <th>Turma</th>
                         <th>Departamentu</th>
+                        {% if request.user|is_admin %}<th class="text-end">Aksaun</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -103,10 +105,22 @@
                         <td>{{ ec.classe }}</td>
                         <td>{{ ec.turma }}</td>
                         <td>{{ ec.departamentu }}</td>
+                        {% if request.user|is_admin %}
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Hatama ba Alumni"
+                                    data-bs-toggle="modal" data-bs-target="#alumniDetailModal"
+                                    data-nome="{{ ec.estudante.nome }}"
+                                    data-emis="{{ ec.estudante.emis }}"
+                                    data-klase="{{ ec.departamentu.sigla|default:ec.departamentu.departamento }} / {{ ec.classe }} / {{ ec.turma }}"
+                                    data-action="{% url 'estudante-alumni-create' ec.estudante.pk %}">
+                                <i class="bi bi-mortarboard"></i>
+                            </button>
+                        </td>
+                        {% endif %}
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Seidauk iha kandidatu alumni.</td>
+                        <td colspan="7" class="text-center text-muted py-4">Seidauk iha kandidatu alumni.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -114,6 +128,42 @@
         </div>
     </div>
 </form>
+
+<!-- One-by-one confirmation — a single shared modal (not duplicated per row),
+     populated from whichever row's button triggered it. -->
+<div class="modal fade" id="alumniDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="alumniModalForm" method="post" action="">
+            {% csrf_token %}
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-mortarboard me-2"></i>Konfirma Alumni</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kansela"></button>
+                </div>
+                <div class="modal-body">
+                    <dl class="row mb-3">
+                        <dt class="col-sm-4 text-muted">Naran</dt>
+                        <dd class="col-sm-8 fw-semibold" id="alumniModalName">—</dd>
+                        <dt class="col-sm-4 text-muted">EMIS</dt>
+                        <dd class="col-sm-8 font-monospace" id="alumniModalEmis">—</dd>
+                        <dt class="col-sm-4 text-muted">Klase</dt>
+                        <dd class="col-sm-8" id="alumniModalKlase">—</dd>
+                    </dl>
+                    <p class="mb-0 text-muted small">
+                        Konfirma atu hatama estudante ida-ne'e ba Alumni? Aksaun ne'e sei muda estudante nia estadu
+                        husi Ativu ba Alumni.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Kansela</button>
+                    <button type="submit" class="btn btn-secondary">
+                        <i class="bi bi-mortarboard me-1"></i>Konfirma Hatama ba Alumni
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -125,6 +175,22 @@ document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('.candidate-checkbox').forEach(function (cb) {
                 cb.checked = selectAll.checked;
             });
+        });
+    }
+
+    var alumniModal = document.getElementById('alumniDetailModal');
+    if (alumniModal) {
+        var nameEl = document.getElementById('alumniModalName');
+        var emisEl = document.getElementById('alumniModalEmis');
+        var klaseEl = document.getElementById('alumniModalKlase');
+        var formEl = document.getElementById('alumniModalForm');
+        alumniModal.addEventListener('show.bs.modal', function (event) {
+            var trigger = event.relatedTarget;
+            if (!trigger) return;
+            nameEl.textContent = trigger.getAttribute('data-nome');
+            emisEl.textContent = trigger.getAttribute('data-emis');
+            klaseEl.textContent = trigger.getAttribute('data-klase');
+            formEl.setAttribute('action', trigger.getAttribute('data-action'));
         });
     }
 });

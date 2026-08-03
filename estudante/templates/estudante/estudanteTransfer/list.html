@@ -11,12 +11,24 @@
 {% block content %}
 <div class="d-flex align-items-center justify-content-between mb-3">
     <h5 class="fw-bold mb-0"><i class="bi bi-arrow-left-right me-2"></i>Transferensia Estudante</h5>
-    {% if request.user|is_admin %}
+    {% if request.user|is_admin and active_ano and not active_ano.is_end %}
     <a href="{% url 'estudante-transferensia-picker' %}" class="btn btn-primary btn-sm" title="Transferensia Foun">
         <i class="bi bi-plus-lg"></i>
     </a>
     {% endif %}
 </div>
+
+{% if not active_ano %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Tinan akademika sei Inativu — labele rejista transferénsia foun.
+</div>
+{% elif active_ano.is_end %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Tinan akademika sei Inativu — transferénsia estudante foun sei blokeadu to'o reativa ka ativa tinan akademika foun.
+</div>
+{% endif %}
 
 <!-- Filters -->
 <form method="get" class="row gx-2 gy-2 align-items-end mb-3">
@@ -46,6 +58,15 @@
             <option value="">Hotu-hotu</option>
             {% for cl in classe_list %}
             <option value="{{ cl.id }}" {% if classe_filter == cl.id|stringformat:"s" %}selected{% endif %}>{{ cl.classe }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Tinan Akademiku</label>
+        <select name="ano" class="form-select form-select-sm">
+            <option value="">Hotu-hotu</option>
+            {% for a in ano_list %}
+            <option value="{{ a.id }}" {% if ano_filter == a.id|stringformat:"s" %}selected{% endif %}>{{ a.ano }}</option>
             {% endfor %}
         </select>
     </div>

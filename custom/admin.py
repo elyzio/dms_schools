@@ -34,7 +34,7 @@ class AldeiaAdmin(admin.ModelAdmin):
 
 @admin.register(Ano)
 class AnoAdmin(admin.ModelAdmin):
-    list_display = ('ano', 'is_active')
+    list_display = ('ano', 'is_active','is_end')
     list_filter = ('is_active',)
 
 

@@ -89,7 +89,8 @@
 </form>
 
 <form method="post" action="{% url 'estudante-passa-bulk-create' %}"
-      onsubmit="return confirm('Marka Passa ba estudante selesiona?')">
+      data-confirm-title="Marka Passa" data-confirm-variant="success" data-confirm-label="Marka Passa"
+      data-confirm-message="Marka Passa ba estudante selesiona?">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <div class="card table-card">

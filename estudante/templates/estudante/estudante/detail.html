@@ -45,11 +45,14 @@
             <i class="bi bi-plus-lg me-1"></i>Matrikula
         </a>
         {% endif %}
+        {% if active_ano and not active_ano.is_end %}
         <a href="{% url 'estudante-transfer' estudante.pk %}" class="btn btn-sm btn-outline-warning">
             <i class="bi bi-arrow-left-right me-1"></i>Transferénsia
         </a>
+        {% endif %}
         <form method="post" action="{% url 'estudante-delete' estudante.pk %}"
-              onsubmit="return confirm('Ita boot iha serteza atu hamoos estudante {{ estudante.nome }}?')">
+              data-confirm-title="Hamoos Estudante" data-confirm-variant="danger" data-confirm-label="Hamoos"
+              data-confirm-message="Ita boot iha serteza atu hamoos estudante {{ estudante.nome }}?">
             {% csrf_token %}
             <button type="submit" class="btn btn-sm btn-outline-danger">
                 <i class="bi bi-trash me-1"></i>Hamoos
@@ -238,7 +241,7 @@
         <div class="card table-card h-100">
             <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between">
                 <span><i class="bi bi-arrow-left-right me-2"></i>Historial Transferénsia</span>
-                {% if request.user|is_admin %}
+                {% if request.user|is_admin and active_ano and not active_ano.is_end %}
                 <a href="{% url 'estudante-transfer' estudante.pk %}" class="btn btn-sm btn-outline-warning">
                     <i class="bi bi-plus-lg me-1"></i>Transferénsia Foun
                 </a>

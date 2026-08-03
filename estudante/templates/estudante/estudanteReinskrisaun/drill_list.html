@@ -43,14 +43,21 @@
     {% endif %}
 </form>
 
-{% if kind == 'pending' and target_classe and request.user|is_admin %}
+{% if kind == 'pending' and target_classe and active_ano.is_end and request.user|is_admin %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Tinan akademika sei Inativu — reinskrisaun estudante sei blokeadu to'o reativa ka ativa tinan akademika foun.
+</div>
+{% endif %}
+{% if kind == 'pending' and target_classe and not active_ano.is_end and request.user|is_admin %}
 <form id="directPassForm" method="post" action="{% url 'estudante-reinskrisaun-bulk-direct' classe.id departamentu.id %}"
-      onsubmit="return confirm('Reinskrisaun DIRETA ba estudante selesiona — sira sei tama {{ target_classe }} ho turma rasik hanesan uluk?')">
+      data-confirm-title="Reinskrisaun Direta" data-confirm-label="Reinskrisaun"
+      data-confirm-message="Reinskrisaun DIRETA ba estudante selesiona — sira sei tama {{ target_classe }} ho turma rasik hanesan uluk?">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
 {% endif %}
     <div class="card table-card">
-        {% if kind == 'pending' and target_classe and request.user|is_admin %}
+        {% if kind == 'pending' and target_classe and not active_ano.is_end and request.user|is_admin %}
         <div class="card-header bg-white fw-semibold d-flex align-items-center justify-content-between flex-wrap gap-2">
             <span>Lista Estudante — sei reinskrisaun ba <span class="text-primary">{{ target_classe }}</span></span>
             <div class="d-flex gap-2">
@@ -67,7 +74,7 @@
         <table id="reinskrisaunDrillTable" class="table table-hover table-bordered align-middle mb-0 w-100">
             <thead class="table-light">
                 <tr>
-                    {% if kind == 'pending' and target_classe and request.user|is_admin %}
+                    {% if kind == 'pending' and target_classe and not active_ano.is_end and request.user|is_admin %}
                     <th class="text-center" style="width: 2.5rem;">
                         <input type="checkbox" class="form-check-input" id="selectAllReinskrisaun" title="Selesiona Hotu">
                     </th>
@@ -82,7 +89,7 @@
             <tbody>
                 {% for ec in rows %}
                 <tr>
-                    {% if kind == 'pending' and target_classe and request.user|is_admin %}
+                    {% if kind == 'pending' and target_classe and not active_ano.is_end and request.user|is_admin %}
                     <td class="text-center">
                         <input type="checkbox" class="form-check-input reinskrisaun-checkbox" name="ec_ids" value="{{ ec.id }}">
                     </td>
@@ -107,6 +114,10 @@
                             <a href="{% url 'estudante-detail' ec.estudante.pk %}" class="btn btn-sm btn-outline-info">
                                 <i class="bi bi-eye me-1"></i>Haree Detalha
                             </a>
+                            {% elif ec.suggested_classe and active_ano.is_end %}
+                            <span class="text-muted small" title="Tinan letivu ona Deaktiva">
+                                <i class="bi bi-lock me-1"></i>
+                            </span>
                             {% elif ec.suggested_classe %}
                             <a href="{% url 'estudante-matricula' ec.estudante.pk %}?classe={{ ec.suggested_classe.id }}&departamentu={{ ec.departamentu_id }}&turma={{ ec.turma_id }}"
                                class="btn btn-sm btn-primary">
@@ -114,7 +125,8 @@
                             </a>
                             {% elif ec.is_passa %}
                             <form method="post" action="{% url 'estudante-alumni-create' ec.estudante.pk %}" class="d-inline"
-                                  onsubmit="return confirm('Hatama {{ ec.estudante.nome }} ba Alumni?')">
+                                  data-confirm-title="Hatama ba Alumni" data-confirm-label="Hatama"
+                                  data-confirm-message="Hatama {{ ec.estudante.nome }} ba Alumni?">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-secondary">
                                     <i class="bi bi-mortarboard me-1"></i>Hatama ba Alumni
@@ -131,7 +143,7 @@
         </table>
     </div>
     </div>
-{% if kind == 'pending' and target_classe and request.user|is_admin %}
+{% if kind == 'pending' and target_classe and not active_ano.is_end and request.user|is_admin %}
 </form>
 
 <!-- Mode B: select + modal form (Turma only — Classe is locked server-side to {{ target_classe }}) -->
@@ -185,7 +197,7 @@
 <script src="{% static 'assets/datatables/js/buttons.print.min.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    var hasBulkUi = {% if kind == 'pending' and target_classe and request.user|is_admin %}true{% else %}false{% endif %};
+    var hasBulkUi = {% if kind == 'pending' and target_classe and not active_ano.is_end and request.user|is_admin %}true{% else %}false{% endif %};
     var table = new DataTable('#reinskrisaunDrillTable', {
         order: [[hasBulkUi ? 1 : 0, 'asc']],
         columnDefs: hasBulkUi ? [
@@ -250,15 +262,6 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('modalSelectedCount').textContent = checked.length + ' estudante selesiona.';
             var modalEl = document.getElementById('bulkReinskrisaunModal');
             bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        });
-    }
-
-    var modalForm = document.getElementById('modalReinskrisaunForm');
-    if (modalForm) {
-        modalForm.addEventListener('submit', function (e) {
-            if (!confirm("Reinskrisaun estudante selesiona ho formuláriu ne'e?")) {
-                e.preventDefault();
-            }
         });
     }
 });

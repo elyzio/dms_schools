@@ -181,3 +181,70 @@ class EstudanteTransferForm(forms.ModelForm):
             Submit('submit', 'Rejista Transferénsia', css_class='btn btn-primary'),
             HTML('<a href="javascript:history.back()" class="btn btn-outline-secondary ms-2">Kansela</a>'),
         )
+
+
+SCHOOL_NAME = 'ES 1912 Same'
+
+
+class EstudanteTransferInForm(forms.ModelForm):
+    """Transfer-in form used from the Transferensia picker modal — 'ba_eskola' is always this school."""
+    class Meta:
+        model = EstudanteTransfer
+        fields = ['from_eskola', 'data_transfer', 'data_aseita', 'obs']
+        labels = {'from_eskola': 'Husi Eskola'}
+        widgets = {
+            'data_transfer': forms.DateInput(attrs={'type': 'date'}),
+            'data_aseita': forms.DateInput(attrs={'type': 'date'}),
+            'obs': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            'from_eskola',
+            Row(
+                Column('data_transfer', css_class='col-md-6'),
+                Column('data_aseita', css_class='col-md-6'),
+            ),
+            'obs',
+            Submit('submit', 'Rejista Transferénsia Tama'),
+        )
+
+    def save(self, commit=True):
+        self.instance.tipo = 'IN'
+        self.instance.ba_eskola = SCHOOL_NAME
+        return super().save(commit=commit)
+
+
+class EstudanteTransferOutForm(forms.ModelForm):
+    """Transfer-out form used from the Transferensia picker modal — 'from_eskola' is always this school."""
+    class Meta:
+        model = EstudanteTransfer
+        fields = ['ba_eskola', 'data_transfer', 'data_aseita', 'obs']
+        labels = {'ba_eskola': 'Ba Eskola'}
+        widgets = {
+            'data_transfer': forms.DateInput(attrs={'type': 'date'}),
+            'data_aseita': forms.DateInput(attrs={'type': 'date'}),
+            'obs': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            'ba_eskola',
+            Row(
+                Column('data_transfer', css_class='col-md-6'),
+                Column('data_aseita', css_class='col-md-6'),
+            ),
+            'obs',
+            Submit('submit', 'Rejista Transferénsia Sai'),
+        )
+
+    def save(self, commit=True):
+        self.instance.tipo = 'OUT'
+        self.instance.from_eskola = SCHOOL_NAME
+        return super().save(commit=commit)

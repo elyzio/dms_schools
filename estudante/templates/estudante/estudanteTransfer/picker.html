@@ -1,5 +1,5 @@
 {% extends 'main/base.html' %}
-{% load static role_tags %}
+{% load static role_tags crispy_forms_tags %}
 
 {% block title %}Transferensia Foun — SI Schools{% endblock %}
 
@@ -16,6 +16,15 @@
         <i class="bi bi-arrow-left me-1"></i>Fila Ba Lista
     </a>
 </div>
+
+{% if not active_ano %}
+<div class="alert alert-warning">Tinan akademika sei Inativu. Aktiva Tinan Akademika, molok rejista transferénsia.</div>
+{% elif active_ano.is_end %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Tinan akademika sei Inativu — transferénsia estudante foun sei blokeadu to'o reativa ka ativa tinan akademika foun.
+</div>
+{% else %}
 
 <!-- Search & Filter -->
 <form method="get" class="row gx-2 gy-2 align-items-end mb-3">
@@ -117,12 +126,18 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <a href="{% url 'estudante-transfer' est.pk %}?tipo=IN" class="btn btn-sm btn-outline-info" title="Transfere Tama">
+                        {% if not est.has_any_matricula and not est.has_transfer_in %}
+                        <button type="button" class="btn btn-sm btn-outline-info" title="Transfere Tama"
+                                data-bs-toggle="modal" data-bs-target="#transferInModal"
+                                data-estudante-id="{{ est.pk }}" data-estudante-nome="{{ est.nome }}">
                             <i class="bi bi-box-arrow-in-right"></i>
-                        </a>
-                        <a href="{% url 'estudante-transfer' est.pk %}?tipo=OUT" class="btn btn-sm btn-outline-warning" title="Transfere Sai">
+                        </button>
+                        {% endif %}
+                        <button type="button" class="btn btn-sm btn-outline-warning" title="Transfere Sai"
+                                data-bs-toggle="modal" data-bs-target="#transferOutModal"
+                                data-estudante-id="{{ est.pk }}" data-estudante-nome="{{ est.nome }}">
                             <i class="bi bi-box-arrow-right"></i>
-                        </a>
+                        </button>
                     </td>
                 </tr>
                 {% endwith %}
@@ -131,6 +146,45 @@
         </table>
     </div>
 </div>
+
+<!-- Transfer In modal — single instance, reused for every row -->
+<div class="modal fade" id="transferInModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" data-base-action="{% url 'estudante-transfer' 0 %}">
+            {% csrf_token %}
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-box-arrow-in-right me-2"></i>Transferénsia Tama</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kansela"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3">Estudante: <strong class="js-transfer-modal-nome"></strong></p>
+                    {% crispy transfer_in_form %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Transfer Out modal — single instance, reused for every row -->
+<div class="modal fade" id="transferOutModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" data-base-action="{% url 'estudante-transfer' 0 %}">
+            {% csrf_token %}
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-box-arrow-right me-2"></i>Transferénsia Sai</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kansela"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3">Estudante: <strong class="js-transfer-modal-nome"></strong></p>
+                    {% crispy transfer_out_form %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_css %}
@@ -143,6 +197,7 @@
 <script src="{% static 'assets/datatables/js/dataTables.bootstrap5.min.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    if (!document.getElementById('transferensiaPickerTable')) return;
     new DataTable('#transferensiaPickerTable', {
         order: [],
         columnDefs: [{ targets: -1, orderable: false, searchable: false }],
@@ -155,6 +210,22 @@ document.addEventListener('DOMContentLoaded', function () {
             paginate: { previous: 'Anterior', next: 'Tuir Mai' },
             emptyTable: 'Laiha dadus iha tabela ne\'e',
         },
+    });
+
+    [['transferInModal', 'IN'], ['transferOutModal', 'OUT']].forEach(function (pair) {
+        var modalEl = document.getElementById(pair[0]);
+        if (!modalEl) return;
+        var tipo = pair[1];
+        modalEl.addEventListener('show.bs.modal', function (event) {
+            var btn = event.relatedTarget;
+            var pk = btn.dataset.estudanteId;
+            var nome = btn.dataset.estudanteNome;
+            var form = modalEl.querySelector('form');
+            form.action = form.dataset.baseAction.replace('/0/', '/' + pk + '/') + '?tipo=' + tipo;
+            modalEl.querySelectorAll('.js-transfer-modal-nome').forEach(function (el) {
+                el.textContent = nome;
+            });
+        });
     });
 });
 </script>

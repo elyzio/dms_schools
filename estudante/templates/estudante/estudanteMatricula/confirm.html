@@ -47,7 +47,8 @@
 </div>
 
 <form method="post" action="{% url 'estudante-matricula-bulk-commit' %}"
-      onsubmit="return confirm('Konfirma final — hatama matrikula ba {{ estudantes|length }} estudante?')">
+      data-confirm-title="Konfirma Matrikula" data-confirm-label="Konfirma Matrikula"
+      data-confirm-message="Konfirma final — hatama matrikula ba {{ estudantes|length }} estudante?">
     {% csrf_token %}
     <input type="hidden" name="ano" value="{{ cleaned.ano.id }}">
     <input type="hidden" name="departamentu" value="{{ cleaned.departamentu.id }}">

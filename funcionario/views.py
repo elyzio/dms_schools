@@ -18,6 +18,7 @@ from .forms import (
 from .utils import (
     build_professor_timeline, sync_professor_karera, sync_professor_situasaun,
     build_professor_klasse_timeline, build_professor_materia_timeline,
+    build_professor_full_timeline,
 )
 
 
@@ -90,7 +91,7 @@ class ProfessorHistoryView(LoginRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['timeline'] = build_professor_timeline(self.object)
+        ctx['timeline'] = build_professor_full_timeline(self.object)
         return ctx
 
 

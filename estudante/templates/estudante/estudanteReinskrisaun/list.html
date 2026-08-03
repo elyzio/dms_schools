@@ -24,6 +24,13 @@
     Klika iha numeru atu haree lista estudante.
 </p>
 
+{% if active_ano.is_end %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Tinan akademika sei Inativu — reinskrisaun estudante sei blokeadu to'o reativa ka ativa tinan akademika foun.
+</div>
+{% endif %}
+
 <!-- Legend -->
 <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
     <span><i class="bi bi-check2-all text-warning me-1"></i>Total Passa</span>

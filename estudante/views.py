@@ -1,14 +1,17 @@
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Q, Prefetch
+from django.db.models import Q, Prefetch, Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
 from custom.models import Departamento, Classe, Turma, Distrito, Ano
 from main.mixins import admin_required, not_teacher_required, teacher_required
 from funcionario.models import ProfessorClasse
 from .models import Estudante, EstudanteClasse, EstudanteTransfer, EstudanteAlumni
-from .forms import EstudanteForm, EstudanteClasseForm, EstudanteTransferForm, ReinskrisaunBulkTurmaForm
+from .forms import (
+    EstudanteForm, EstudanteClasseForm, EstudanteTransferForm,
+    EstudanteTransferInForm, EstudanteTransferOutForm, ReinskrisaunBulkTurmaForm,
+)
 from .utils import build_estudante_timeline
 # disabled: horariu/valor removal
 # from valor.services import valor_completion_status
@@ -85,6 +88,7 @@ def estudante_detail_view(request, pk):
     ec_base = estudante.estudanteclasse_set.select_related('ano', 'departamentu', 'classe', 'turma')
     return render(request, 'estudante/estudante/detail.html', {
         'estudante': estudante,
+        'active_ano': Ano.objects.filter(is_active=True).first(),
         'current_matricula': ec_base.filter(ano__is_active=True).first(),
         'transfers': estudante.estudantetransfer_set.select_related(
             'estudante_classe__classe', 'estudante_classe__departamentu',
@@ -224,6 +228,11 @@ def estudante_matricula_bulk_review_view(request):
     if request.method != 'POST':
         return redirect('estudante-matricula-candidates')
 
+    active_ano = Ano.objects.filter(is_active=True).first()
+    if active_ano and active_ano.is_end:
+        messages.error(request, f"Tinan letivu {active_ano.ano} ona remata. Labele rejista matrikula foun ba tinan ne'e.")
+        return redirect('estudante-matricula-candidates')
+
     estudante_ids = request.POST.getlist('estudante_ids')
     form = EstudanteClasseForm(request.POST)
 
@@ -255,6 +264,11 @@ def estudante_matricula_bulk_review_view(request):
 @admin_required
 def estudante_matricula_bulk_commit_view(request):
     if request.method != 'POST':
+        return redirect('estudante-matricula-candidates')
+
+    active_ano = Ano.objects.filter(is_active=True).first()
+    if active_ano and active_ano.is_end:
+        messages.error(request, f"Tinan letivu {active_ano.ano} ona remata. Labele rejista matrikula foun ba tinan ne'e.")
         return redirect('estudante-matricula-candidates')
 
     estudante_ids = request.POST.getlist('estudante_ids')
@@ -304,8 +318,10 @@ def estudante_transfer_create_view(request, pk):
     if active_ano.is_end:
         messages.error(request, f"Tinan letivu {active_ano.ano} ona remata. Labele rejista transferénsia foun ba tinan ne'e.")
         return redirect('estudante-detail', pk=pk)
+    tipo_param = request.GET.get('tipo', '').strip()
+    form_class = {'IN': EstudanteTransferInForm, 'OUT': EstudanteTransferOutForm}.get(tipo_param, EstudanteTransferForm)
     if request.method == 'POST':
-        form = EstudanteTransferForm(request.POST)
+        form = form_class(request.POST)
         if form.is_valid():
             form.instance.estudante = estudante
             form.instance.estudante_classe = estudante.estudanteclasse_set.filter(
@@ -330,7 +346,7 @@ def estudante_transfer_create_view(request, pk):
             k: v for k, v in request.GET.items()
             if k in ('tipo',) and v
         }
-        form = EstudanteTransferForm(initial=initial)
+        form = form_class(initial=initial)
     return render(request, 'estudante/estudanteTransfer/form.html', {'form': form, 'estudante': estudante})
 
 
@@ -352,6 +368,10 @@ def estudante_transferensia_list_view(request):
     if classe:
         qs = qs.filter(estudante_classe__classe_id=classe)
 
+    ano = request.GET.get('ano', '').strip()
+    if ano:
+        qs = qs.filter(estudante_classe__ano_id=ano)
+
     transfers = qs.order_by('-data_transfer')
 
     return render(request, 'estudante/estudanteTransfer/list.html', {
@@ -359,9 +379,12 @@ def estudante_transferensia_list_view(request):
         'tipo_filter': tipo,
         'departamentu_filter': departamentu,
         'classe_filter': classe,
+        'ano_filter': ano,
         'departamentu_list': Departamento.objects.all(),
         'classe_list': Classe.objects.all(),
-        'has_filters': any([tipo, departamentu, classe]),
+        'ano_list': Ano.objects.order_by('-ano'),
+        'active_ano': Ano.objects.filter(is_active=True).first(),
+        'has_filters': any([tipo, departamentu, classe, ano]),
     })
 
 
@@ -399,6 +422,10 @@ def estudante_transferensia_picker_view(request):
         to_attr='current_matricula',
     )
     qs = qs.prefetch_related(current_year_prefetch)
+    qs = qs.annotate(
+        has_transfer_in=Exists(EstudanteTransfer.objects.filter(estudante=OuterRef('pk'), tipo='IN')),
+        has_any_matricula=Exists(EstudanteClasse.objects.filter(estudante=OuterRef('pk'))),
+    )
 
     return render(request, 'estudante/estudanteTransfer/picker.html', {
         'estudantes': list(qs.distinct()),
@@ -411,7 +438,10 @@ def estudante_transferensia_picker_view(request):
         'classe_list': Classe.objects.all(),
         'turma_list': Turma.objects.all(),
         'distrito_list': Distrito.objects.all(),
+        'active_ano': Ano.objects.filter(is_active=True).first(),
         'has_filters': any([q, departamentu, classe, turma, distrito]),
+        'transfer_in_form': EstudanteTransferInForm(),
+        'transfer_out_form': EstudanteTransferOutForm(),
     })
 
 
@@ -694,6 +724,11 @@ def estudante_reinskrisaun_bulk_direct_view(request, classe_id, departamentu_id)
 
     ec_ids = request.POST.getlist('ec_ids')
     active_ano, last_ano = _reinskrisaun_anos()
+
+    if active_ano and active_ano.is_end:
+        messages.error(request, f"Tinan letivu {active_ano.ano} ona remata. Labele rejista reinskrisaun foun ba tinan ne'e.")
+        return _reinskrisaun_bulk_redirect(request, classe_id, departamentu_id)
+
     target_classe = _next_classe_map().get(int(classe_id)) if active_ano and last_ano else None
 
     if not ec_ids or not active_ano or not last_ano or not target_classe:
@@ -733,6 +768,11 @@ def estudante_reinskrisaun_bulk_form_view(request, classe_id, departamentu_id):
 
     ec_ids = request.POST.getlist('ec_ids')
     active_ano, last_ano = _reinskrisaun_anos()
+
+    if active_ano and active_ano.is_end:
+        messages.error(request, f"Tinan letivu {active_ano.ano} ona remata. Labele rejista reinskrisaun foun ba tinan ne'e.")
+        return _reinskrisaun_bulk_redirect(request, classe_id, departamentu_id)
+
     target_classe = _next_classe_map().get(int(classe_id)) if active_ano and last_ano else None
     form = ReinskrisaunBulkTurmaForm(request.POST)
 
